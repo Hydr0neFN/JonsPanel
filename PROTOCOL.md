@@ -110,7 +110,7 @@ Byte index → field (all single unsigned bytes 0–255 unless noted):
 | 23 | `cpuFan_RefreshRateEnd` | CPU fan RPM `% 100` |
 | 24 | `fan_RefreshRateStart` | secondary/case fan RPM `/ 100` (overwrites an earlier `0`) |
 | 25 | `fan_RefreshRateEnd` | secondary/case fan RPM `% 100` |
-| 26 | `dateObj.yearStar` | first digit(s) of year, e.g. `2026` → `"20"` truncated to 1 char in JS `slice(0,2)` → effectively the **first character** `'2'`, sent as its numeric char code... (see Date encoding) |
+| 26 | `dateObj.yearStar` | first two digits of the year as a number, `20` for 2026 (see Date encoding) |
 | 27 | `dateObj.yearEnd` | last 2 digits of year as parsed integer-ish (see Date encoding) |
 | 28 | `dateObj.month` | 1–12 |
 | 29 | `dateObj.date` | day of month |

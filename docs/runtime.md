@@ -6,8 +6,8 @@
   port, and no dependency on which USB hub/port it's plugged into.
 - If the device isn't found (unplugged, or a different JONSBO SKU), it
   logs once and retries every 5 seconds. It never busy-spins.
-- Sensor values refresh every 1000ms by default (matches the vendor app's
-  own cadence); the HID frame is resent every 200ms by default (also
+- Sensor values refresh every 2000ms by default (the vendor app polls every
+  1000ms); the HID frame is resent every 200ms by default (this one
   matches the vendor app — `getSendIntervalTime()` returns a constant
   `200` in `device_hid.js`).
 - `--interval-ms=N` / `--sensor-ms=N` / `--fahrenheit` CLI flags override

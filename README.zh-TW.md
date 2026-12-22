@@ -13,140 +13,57 @@
 > **權利持有人：** 若您認為這裡有任何內容侵犯您的權利，請看
 > [CONTACT.md](CONTACT.md)，我們會儘快處理。
 
-# JonsPanel — JONSBO 機殼螢幕的輕量原生驅動程式
+# JonsPanel：JONSBO 機殼小螢幕的輕量驅動程式
 
-一個沒有 GUI 的原生程式，直接驅動 JONSBO USB HID 機殼面板，不需要原廠的
-Electron 應用程式。傳輸協定相同，CPU 與記憶體用量低很多；實測數字見
-[總覽](#總覽) 與 [docs/resource-usage.zh-TW.md](docs/resource-usage.zh-TW.md)。
+我的機殼上有一塊小面板，顯示溫度、負載、風扇轉速和時間。原廠程式是 Electron，帶著四個子行程，外加一個 `SystemInfos.exe`，為了讓那幾個數字一直跳，整天吃掉一個 CPU 核心的 3.2%。JonsPanel 用一個沒有視窗的 .NET 程式送同樣的位元組，大約 0.7%。
 
-## 總覽
+![CPU 用量（單一核心百分比）：原廠程式 3.2，JonsPanel 第一版 1.263，目前 0.7](docs/img/cpu.png)
 
-| | |
-| :-- | :-- |
-| **問題** | 原廠「JONSBO PC Monitor」是 Electron 應用程式，光是讓機殼螢幕持續更新，閒置就吃掉單一核心約 3.2%（Electron + 4 個子處理程序 + `SystemInfos.exe`）。 |
-| **我做了什麼** | 用 C#/.NET 8 寫一個沒有 GUI 的原生替代品，直接透過 USB HID 跟同一塊螢幕通訊。沒有 Electron、沒有 Chromium、也沒有額外的感測器輪詢程序。 |
-| **結果** | 單一核心約 0.7%，比最佳化前的 1.263% 低；穩定狀態下 private working set 約 29.5MB。 |
-| **技術堆疊** | C# / .NET 8、LibreHardwareMonitorLib、HidSharp、Windows 排程工作 |
+JonsPanel 的兩個數字是在電腦同時忙著別的事、負載 70% 到 90% 的時候量的，原廠那個是 34.4 小時的平均，所以倍數看個大概就好。原本的目標是 0.3% 以下，沒有達到。private working set 大約跑 9 分鐘後穩定在 29.5 MB（total 65 MB，多半是一起打包的 .NET runtime），之後不再增加。[量法與數字](docs/resource-usage.zh-TW.md)。
+
+## 它根本不是螢幕
+
+一開始我以為這是走 CH340 序列介面的點陣螢幕，兩件事都猜錯。它是一塊數字段碼顯示器，走原生 **USB HID**（VID `0x5131`、PID `0x2007`），它要顯示的東西全裝在一個小封包裡，每 200 ms 重送一次。沒有交握，也沒有 checksum。
+
+![64 位元組 HID 報告的欄位圖：標頭、CPU、GPU、風扇、時鐘、記憶體、顯示設定，最後補零](docs/img/frame.png)
+
+欄位配置是從原廠程式裡部分沒壓縮的 JavaScript（`app.asar`）讀出來的，整理在 [PROTOCOL.md](PROTOCOL.md)。`FrameBuilder.cs` 逐位元組照做，連華氏換算裡的一個單位 bug 也保留，因為不知道韌體到底期待什麼。Python 原型（`prototype/test_frame.py`）確認過送這個封包面板會亮，但這不代表 52 個欄位每個位移都對。
+
+不過拿 Windows 效能計數器和感測器傾印逐欄比對，抓到兩個真的 bug：CPU 電壓讀到一個卡在 0.23 V 左右的遙測感測器，主機板真正的 Vcore 是 1.3 V 上下；記憶體時脈則一直是 0。
 
 ## 測試硬體
 
-就在下面這組設定上端對端驗證過：
+只在這一組上完整驗證過：
 
 - **面板：** JONSBO 機殼螢幕，USB HID VID `0x5131` / PID `0x2007`
 - **主機板：** ASUS TUF GAMING B650M-E WIFI
-- **CPU：** AMD Ryzen 7 7700
-- **GPU：** AMD Radeon RX 9070 XT
-- **作業系統：** Windows 11, build 26200
+- **CPU／GPU：** AMD Ryzen 7 7700、AMD Radeon RX 9070 XT
+- **作業系統：** Windows 11 build 26200
 
-清單以外的硬體都**沒測過**。感測器名稱（Super I/O 的 Vcore/風扇標籤、GPU 廠商
-感測器名稱）是 `HardwareSensors.cs` 靠名稱比對盡量找出來的，會因主機板
-廠商與 Super I/O 晶片而不同。換一張板子時，請跑
-`JonsboMonitor.exe --dump-sensors`，再把對應的 `BestOf(...)` 指到實際的感測器
-名稱。詳見 [限制與待辦](#限制與待辦)。
+其他硬體都**沒測過**。不同主機板、不同 Super I/O 晶片的感測器名稱不一樣，`HardwareSensors.cs` 是靠名稱比對找的。換一張板子就跑 `JonsboMonitor.exe --dump-sensors`，再把 `BestOf(...)` 改成你機器上的感測器名稱。
 
-## 運作方式
+## 建置與安裝
 
-```
-Windows perf counters / LibreHardwareMonitorLib
-              |
-              v
-   HardwareSensors.cs  ->  SensorSnapshot
-              |
-              v
-   FrameBuilder.cs  ->  64-byte HID output report
-              |
-              v
-   JonsboHidDevice.cs  ->  USB HID VID 0x5131 / PID 0x2007
-              |
-              v
-   case display: temps, %, RPM, clocks, date/time
-```
-
-面板**不是**點陣圖或圖形螢幕，也**不是**走 CH340 序列介面（COM9）—— 這兩個都是
-專案一開始的假設，後來都證明錯了。它其實是小型數字/段碼顯示器（溫度、%、RPM、
-時脈、日期/時間），走原生 **USB HID**（VID `0x5131` / PID `0x2007`），一次送一個
-64 位元組的輸出報告。感測器數值預設每 1000ms 更新一次，訊框預設每 200ms 重送一次；
-`--interval-ms=N` / `--sensor-ms=N` / `--fahrenheit` 可以改這些預設值。
-
-動傳輸格式之前，請先讀 [PROTOCOL.md](PROTOCOL.md)。不要重新引入
-framebuffer/影像管線，另一端沒有任何東西會用到它。
-
-## 開發歷程
-
-一開始的假設是錯的。我以為面板是點陣圖螢幕，也以為它走 COM9 上的 CH340 序列
-介面；兩個都錯了，實際上是 USB HID 上的數字段碼顯示器。
-
-協定是從原廠那份部分未壓縮的 `app.asar` 原始碼逆推出來的，沒有靠猜，也沒有靠
-模糊測試。Python 原型（`prototype/test_frame.py`）送出同一份訊框，確認真面板
-會亮、會顯示。但這個確認有它的極限：只驗證了面板*會亮*，沒有驗證 52 個欄位
-每一個都落在正確的位元組偏移。
-
-後來拿實際的 Windows 效能計數器，加上 `--dump-sensors` 的診斷傾印，逐欄位比對，
-抓到兩個真的 bug。CPU VID 原本讀 ~0.22-0.24V 的假遙測感測器，沒讀到 Super I/O
-真正的 Vcore（~1.3V）。RAM 時脈則是直接 0，沒有 WMI 後備。兩個都修好了。
-
-還沒解決的：CPU 風扇與機殼風扇的分配是「Super I/O 回報的前兩個風扇感測器」這種
-經驗法則，換板子不保證對得上實體插座。另外，等原型確認面板會不會鎖住最後一個
-訊框之後，200ms 的重送間隔應該可以拉長，甚至拿掉，CPU 還能再省。
-
-## 建置與執行
-
-需要 **.NET 8 SDK**（只有 runtime 不夠）；這台機器裝的是 8.0.423，路徑
-`C:\Program Files\dotnet\sdk`（用 winget 裝的，`Microsoft.DotNet.SDK.8`）。C#
-專案建置沒問題：`dotnet build -c Release`，0 個警告、0 個錯誤。
+需要 .NET 8 SDK。
 
 ```powershell
 cd src\JonsboMonitor
 dotnet publish -c Release -r win-x64 --self-contained true
-# Output: src\JonsboMonitor\bin\Release\net8.0-windows\win-x64\publish\JonsboMonitor.exe
+cd ..\..
+.\install.ps1        # 要移除就跑 .\uninstall.ps1
 ```
 
-專案目標是 `net8.0-windows`，刻意不用單純的 `net8.0`；這支程式本來就只跑 Windows
-（HID 存取、權限提升 manifest、win-x64 RID），而 `-windows` TFM 會把組件標成
-`SupportedOSPlatform("windows")`，這樣 WMI RAM 時脈後備那段就不用逐一壓警告。
-根目錄的 `nuget.config` 把套件還原指向專案資料夾裡的 `./packages`。
+`install.ps1` 會建立並啟動排程工作 `JonsboMonitorAlt`，登入時以系統管理員權限執行（感測器函式庫需要）。原廠的 `JONSBO_PC_Monitor` 工作還啟用時它會拒絕安裝，因為兩邊會搶同一個裝置；加 `-DisableVendorTask` 就由它代為停用。
 
-```powershell
-# from the repo root, after publishing
-.\install.ps1
-```
-
-`install.ps1` 會註冊並立刻啟動一個叫 `JonsboMonitorAlt` 的排程工作。登入時啟動
-`JonsboMonitor.exe`，以系統管理員權限執行（LibreHardwareMonitorLib 讀
-MSR/SMBus/Super I/O 感測器需要），而且不開主控台視窗。如果原廠的
-`JONSBO_PC_Monitor` 工作還開著，它會拒絕安裝，因為兩個程序會搶同一個 USB 裝置。
-要讓指令碼順便停用，請加 `-DisableVendorTask`。完整說明見
-[docs/build.zh-TW.md](docs/build.zh-TW.md)。
-
-```powershell
-.\uninstall.ps1   # removes the JonsboMonitorAlt task and stops the process
-```
-
-## 專案結構
-
-專案不大：C# 應用程式在 `src/JonsboMonitor/`，hidapi 驗證腳本在
-`prototype/test_frame.py`，協定說明在 `PROTOCOL.md`，建置與安裝腳本放在根目錄。
-逐檔說明見 [docs/layout.zh-TW.md](docs/layout.zh-TW.md)。
+參數：`--interval-ms=N`（重送間隔，預設 200）、`--sensor-ms=N`（感測器更新，預設 2000）、`--fahrenheit`。log 在 exe 旁邊的 `logs/jonsbo-monitor.log`。其他見[建置說明](docs/build.zh-TW.md)、[執行行為](docs/runtime.zh-TW.md)和[檔案配置](docs/layout.zh-TW.md)。
 
 ## 限制與待辦
 
-- **風扇對應：** `HardwareSensors.cs` 用「Super I/O 回報的前兩個風扇感測器」；
-  Super I/O 晶片不會可靠標示哪個是實體插座。對相反了就對調 `fanRpms[0]` /
-  `fanRpms[1]`，或照 `--dump-sensors` 的名稱寫死。
-- **GPU 感測器名稱**因廠商/驅動而異；`BestOf()` 會試幾個常見子字串（"gpu core"、
-  "d3d 3d"），都找不到就取第一個。
-- **CPU VID（已修）：** 現在優先讀 Super I/O 的 `Vcore`；只有在板子完全沒有
-  Super I/O Vcore 時，才退回 CPU 節點自己的 VID。
-- **RAM 時脈（已修）：** 改用 WMI 的 `Win32_PhysicalMemory.ConfiguredClockSpeed`
-  當後備。它回報 DDR 資料率 MT/s（這組 DDR5-6000 EXPO 是 6000）；真正的時脈
-  只有一半（3000MHz，DDR 是雙倍資料率）。刻意報 MT/s，因為工作管理員和多數
-  消費級工具就是這樣標 DDR 記憶體的「MHz」，跟使用者旁邊其他工具看到的才一致。
-- **重送間隔：** 等原型確認面板會不會鎖住最後一個訊框，200ms 應該可以再拉長。
-- **未測硬體：** [測試硬體](#測試硬體) 清單以外的都沒測過。
+- **風扇對應是猜的。** 「CPU 風扇」和「機殼風扇」取的是 Super I/O 回報的前兩個。如果相反，把 `fanRpms[0]` 和 `fanRpms[1]` 對調。
+- **記憶體時脈**顯示的是資料速率（DDR5-6000 顯示 6000），跟工作管理員的標法一樣。
+- **200 ms 重送**可能遠超過實際需要。如果面板會保留上一個畫面，這就是下一個省 CPU 的地方。還沒測。
 
-完整內容：[docs/known-issues.zh-TW.md](docs/known-issues.zh-TW.md)、
-[docs/runtime.zh-TW.md](docs/runtime.zh-TW.md)、
-[docs/resource-usage.zh-TW.md](docs/resource-usage.zh-TW.md)。
+細節見[已知問題](docs/known-issues.zh-TW.md)。
 
 ## 授權
 
