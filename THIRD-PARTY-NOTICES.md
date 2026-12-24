@@ -543,10 +543,10 @@ SOFTWARE.
 ## Microsoft .NET Library License
 
 Microsoft states that some .NET files for Windows are not under the MIT license.
-In this program these are the .NET runtime code in the single-file executable and
-`Microsoft.DiaSymReader.Native.amd64.dll`. They are under the
+In this program this is the .NET runtime code in the single-file executable. It
+is under the
 [.NET Library License](https://dotnet.microsoft.com/dotnet_library_license.htm).
-By using the program you agree to those terms for these files. See
+By using the program you agree to those terms for this code. See
 [license information for .NET on Windows](https://github.com/dotnet/core/blob/main/license-information-windows.md).
 
 ## Notices of the .NET runtime
