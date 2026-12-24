@@ -47,6 +47,24 @@ Verified end to end on exactly this:
 
 Anything else is **untested**. Sensor names differ between boards and Super I/O chips, and `HardwareSensors.cs` matches them by name. On another board, run `JonsboMonitor.exe --dump-sensors` and point the `BestOf(...)` calls at your names.
 
+## Download
+
+Get `JonsPanel-<version>-win-x64.zip` and `SHA256SUMS.txt` from the [releases page](https://github.com/Hydr0neFN/JonsPanel/releases). You do not need to install .NET.
+
+Check the file in PowerShell. The hash must match the line in `SHA256SUMS.txt`.
+
+```powershell
+Get-FileHash .\JonsPanel-0.1.0-win-x64.zip -Algorithm SHA256
+Get-Content .\SHA256SUMS.txt
+```
+
+- The program is not code signed. Windows SmartScreen can show a warning.
+- It needs administrator rights, because the sensor library reads CPU and motherboard registers. To do this it loads the WinRing0 kernel driver, which it writes next to the exe as `JonsboMonitor.sys`.
+- The zip has no install script. To start the program at logon, unzip it to a folder that only an administrator can write, for example `C:\Program Files\JonsPanel`. Then take `install.ps1` from this repository and run `.\install.ps1 -PublishDir 'C:\Program Files\JonsPanel'`.
+- The program has no window. Read `logs\jonsbo-monitor.log` next to the exe.
+- Tested: a build from source on the hardware under [Tested hardware](#tested-hardware). GitHub Actions builds the zip and starts the exe once on a Windows runner with no panel.
+- Not tested: the released zip on a PC with a panel, and any other hardware or Windows version.
+
 ## Build and install
 
 You need the .NET 8 SDK.
@@ -72,4 +90,4 @@ Details: [known issues](docs/known-issues.md).
 
 ## License
 
-This project's own code is [MIT-licensed](LICENSE). It is an independent reimplementation of a wire protocol observed while interoperating with JONSBO hardware; no JONSBO source code is included in this repository. `PROTOCOL.md` describes the observed byte-level behaviour in prose. `FrameBuilder.cs` reproduces the *behaviour* byte-for-byte because the panel firmware expects exact byte values. "JONSBO" is used only to identify the hardware this project works with. See [LICENSE](LICENSE).
+This project's own code is under the [Apache License 2.0](LICENSE). Third-party parts in the program keep their own licences, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). It is an independent reimplementation of a wire protocol observed while interoperating with JONSBO hardware; no JONSBO source code is included in this repository. `PROTOCOL.md` describes the observed byte-level behaviour in prose. `FrameBuilder.cs` reproduces the *behaviour* byte-for-byte because the panel firmware expects exact byte values. "JONSBO" is used only to identify the hardware this project works with. See [LICENSE](LICENSE).

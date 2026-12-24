@@ -1,0 +1,121 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.428
+
+      # THIRD-PARTY-NOTICES.md names the runtime version of this SDK. Change both together.
+      - name: Select the SDK
+        run: |
+          '{ "sdk": { "version": "8.0.428", "rollForward": "disable" } }' | Set-Content global.json
+          dotnet --version
+
+      - name: Version
+        id: version
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') { throw "Tag $env:GITHUB_REF_NAME is not vX.Y.Z" }
+            $version = $env:GITHUB_REF_NAME.Substring(1)
+          } else {
+            $version = ([xml](Get-Content src/JonsboMonitor/JonsboMonitor.csproj)).Project.PropertyGroup.Version
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Publish
+        working-directory: src/JonsboMonitor
+        run: dotnet publish -c Release -r win-x64 --self-contained true "-p:Version=$env:VERSION"
+
+      - name: List packages
+        run: dotnet list src/JonsboMonitor/JonsboMonitor.csproj package --include-transitive
+
+      - name: Package
+        run: |
+          $publish = 'src/JonsboMonitor/bin/Release/net8.0-windows/win-x64/publish'
+          $extra = Get-ChildItem -Recurse -File $publish | Where-Object { $_.Name -ne 'JonsboMonitor.exe' -and $_.Extension -ne '.pdb' }
+          if ($extra) { throw "The zip would miss these published files: $($extra.Name)" }
+          New-Item -ItemType Directory stage, dist | Out-Null
+          Copy-Item "$publish/JonsboMonitor.exe", LICENSE, NOTICE, THIRD-PARTY-NOTICES.md, README.md stage
+          $zip = "JonsPanel-$env:VERSION-win-x64.zip"
+          Compress-Archive stage/* "dist/$zip"
+          $hash = (Get-FileHash "dist/$zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip`n" | Set-Content -NoNewline -Encoding ascii dist/SHA256SUMS.txt
+
+      # The runner has no panel: this proves that the zipped exe starts and reports its version.
+      - name: Start the zipped program
+        run: |
+          Expand-Archive "dist/JonsPanel-$env:VERSION-win-x64.zip" smoke
+          $exe = Get-Item smoke/JonsboMonitor.exe
+          if ($exe.VersionInfo.FileVersion -ne "$env:VERSION.0") { throw "File version is $($exe.VersionInfo.FileVersion)" }
+          $process = Start-Process $exe.FullName -PassThru
+          $log = 'smoke/logs/jonsbo-monitor.log'
+          foreach ($i in 1..60) {
+            if ((Test-Path $log) -and (Select-String -Quiet -SimpleMatch 'Panel not found' $log)) { break }
+            if ($process.HasExited) { break }
+            Start-Sleep -Seconds 1
+          }
+          $exited = $process.HasExited
+          if (-not $exited) { Stop-Process -Id $process.Id -Force }
+          Get-Content $log
+          if ($exited) { throw "The program exited with code $($process.ExitCode)" }
+          if (-not (Select-String -Quiet -SimpleMatch "JonsboMonitor $env:VERSION starting." $log)) { throw 'No version line in the log' }
+          if (-not (Select-String -Quiet -SimpleMatch 'Panel not found' $log)) { throw 'The program did not reach the device loop' }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: JonsPanel-win-x64
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: JonsPanel-win-x64
+          path: dist
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/SHA256SUMS.txt --draft --verify-tag \
+            --title "JonsPanel ${GITHUB_REF_NAME#v}" --notes-file "docs/release-notes/$GITHUB_REF_NAME.md"

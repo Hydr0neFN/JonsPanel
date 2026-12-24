@@ -42,6 +42,24 @@ JonsPanel 的兩個數字是在電腦同時忙著別的事、負載 70% 到 90% 
 
 其他硬體都**沒測過**。不同主機板、不同 Super I/O 晶片的感測器名稱不一樣，`HardwareSensors.cs` 是靠名稱比對找的。換一張板子就跑 `JonsboMonitor.exe --dump-sensors`，再把 `BestOf(...)` 改成你機器上的感測器名稱。
 
+## 下載
+
+到 [releases 頁面](https://github.com/Hydr0neFN/JonsPanel/releases)下載 `JonsPanel-<version>-win-x64.zip` 和 `SHA256SUMS.txt`。不用另外安裝 .NET。
+
+在 PowerShell 檢查檔案。雜湊值要和 `SHA256SUMS.txt` 裡的一樣。
+
+```powershell
+Get-FileHash .\JonsPanel-0.1.0-win-x64.zip -Algorithm SHA256
+Get-Content .\SHA256SUMS.txt
+```
+
+- 程式沒有程式碼簽章，Windows SmartScreen 可能會跳警告。
+- 需要系統管理員權限，因為感測器函式庫要讀 CPU 和主機板的暫存器。它會載入 WinRing0 核心驅動程式，並在 exe 旁邊寫出 `JonsboMonitor.sys`。
+- zip 裡沒有安裝指令碼。要在登入時啟動，先解壓縮到只有系統管理員能寫入的資料夾，例如 `C:\Program Files\JonsPanel`，再從這個 repository 取得 `install.ps1`，執行 `.\install.ps1 -PublishDir 'C:\Program Files\JonsPanel'`。
+- 程式沒有視窗。log 在 exe 旁邊的 `logs\jonsbo-monitor.log`。
+- 測過：在[測試硬體](#測試硬體)上用原始碼建置的版本。zip 由 GitHub Actions 建置，並在沒有面板的 Windows runner 上啟動一次。
+- 沒測過：發佈的 zip 在裝有面板的 PC 上執行，以及其他硬體和 Windows 版本。
+
 ## 建置與安裝
 
 需要 .NET 8 SDK。
@@ -67,7 +85,7 @@ cd ..\..
 
 ## 授權
 
-本專案自己的程式碼[採用 MIT 授權](LICENSE)。這是跟 JONSBO 硬體互通時觀察到的
+本專案自己的程式碼[採用 Apache License 2.0 授權](LICENSE)。程式裡的第三方元件維持各自的授權，見 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。這是跟 JONSBO 硬體互通時觀察到的
 傳輸協定所做的獨立重新實作，不含任何 JONSBO 原始碼。`PROTOCOL.md` 用文字描述
 觀察到的位元組行為。`FrameBuilder.cs` 逐位元組重現*行為*，因為面板韌體就是要求
 精確的位元組值。「JONSBO」只用來標示本專案相容的硬體。詳見 [LICENSE](LICENSE)。

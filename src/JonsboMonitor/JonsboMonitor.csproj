@@ -21,6 +21,8 @@
     <Nullable>enable</Nullable>
     <RootNamespace>JonsboMonitor</RootNamespace>
     <AssemblyName>JonsboMonitor</AssemblyName>
+    <!-- A release tag overrides this (.github/workflows/release.yml). -->
+    <Version>0.1.0</Version>
 
     <!-- Self-contained single-file publish: no .NET runtime dependency on
          the target machine, one exe to install/uninstall. -->

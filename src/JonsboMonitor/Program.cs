@@ -108,7 +108,7 @@ if (!allowMultiple)
     }
 }
 
-FileLog.Write($"JonsboMonitor starting. interval={intervalMs}ms sensor={sensorMs}ms fahrenheit={FrameBuilder.UseFahrenheit}");
+FileLog.Write($"JonsboMonitor {typeof(FrameBuilder).Assembly.GetName().Version?.ToString(3)} starting. interval={intervalMs}ms sensor={sensorMs}ms fahrenheit={FrameBuilder.UseFahrenheit}");
 
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
