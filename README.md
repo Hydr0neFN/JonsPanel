@@ -66,7 +66,7 @@ Options: `--interval-ms=N` (resend, default 200), `--sensor-ms=N` (sensor refres
 
 - **Fans are guessed.** "CPU fan" and "case fan" are the first two the Super I/O chip reports. If they are swapped, swap `fanRpms[0]` and `fanRpms[1]`.
 - **RAM clock** is shown as the data rate (6000 for DDR5-6000), the way Task Manager labels it.
-- **The 200 ms resend** may be far more often than needed. If the panel holds the last frame, that is the next CPU saving. Not tested.
+- **The 200 ms resend** has to continue: the panel does not hold the last frame and goes dark when the program stops. Whether a slower resend also works is not tested.
 
 Details: [known issues](docs/known-issues.md).
 

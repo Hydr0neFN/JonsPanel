@@ -11,12 +11,9 @@
   matches the vendor app — `getSendIntervalTime()` returns a constant
   `200` in `device_hid.js`).
 - `--interval-ms=N` / `--sensor-ms=N` / `--fahrenheit` CLI flags override
-  the defaults. **Once the Python prototype confirms whether the panel
-  latches the last frame or needs the resend to hold its state**, the
-  resend interval can likely be raised well past 200ms (e.g. to 1000ms, or
-  removed entirely if it latches) — that's the main remaining lever for
-  cutting CPU further, and is exactly the vendor's 200ms keepalive-style
-  loop we don't need if the hardware itself holds state.
+  the defaults. **The resend has to continue:** the panel does not hold the
+  last frame and goes dark when the program stops. Whether an interval
+  longer than 200ms also works is not tested.
 - Logs to `logs/jonsbo-monitor.log` next to the exe (auto-truncates past
   ~5MB) and mirrors to the console for interactive runs. Built as `WinExe`
   (no `Exe`), so a normal launch (scheduled task or double-click) shows no
