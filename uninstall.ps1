@@ -3,7 +3,7 @@
   Removes the JonsboMonitorAlt scheduled task and stops the running process.
 
 .DESCRIPTION
-  Only ever touches the "JonsboMonitorAlt" task created by install.ps1 —
+  Only ever touches the "JonsboMonitorAlt" task created by install.ps1,
   never the vendor's "JONSBO_PC_Monitor" task, which this project does not
   manage and leaves exactly as found (disabled).
 #>

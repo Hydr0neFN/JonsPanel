@@ -21,8 +21,9 @@ using JonsboMonitor;
 //                    Task Manager. Separate from --sensor-ms so this can
 //                    stay coarse (default 30s) without spamming the log at
 //                    the panel's own refresh rate. 0 disables it.
-// --dump-sensors     Print every LHM sensor (hardware/name/type/value) once
-//                    and exit — for identifying a board's exact sensor
+// --dump-sensors     Self-check: print the program version, the PawnIO state
+//                    and whether the process is elevated, then every LHM
+//                    sensor (hardware/name/type/value) once, and exit — for identifying a board's exact sensor
 //                    names (e.g. which one is real Vcore/VID) instead of
 //                    guessing at name-matching substrings.
 // --bench-seconds=N  Loop HardwareSensors.Read() at the --sensor-ms cadence
@@ -46,6 +47,7 @@ int logSensorMs = 30000;
 int benchSeconds = 0;
 bool dumpSensors = false;
 bool allowMultiple = false;
+string version = typeof(FrameBuilder).Assembly.GetName().Version?.ToString(3) ?? "unknown";
 foreach (var arg in args)
 {
     if (arg.StartsWith("--interval-ms=")) intervalMs = int.Parse(arg["--interval-ms=".Length..]);
@@ -60,7 +62,13 @@ foreach (var arg in args)
 if (dumpSensors)
 {
     using var dumpSensorsSet = new HardwareSensors();
-    var lines = dumpSensorsSet.DumpSensors().ToList();
+    var lines = new List<string>
+    {
+        $"JonsboMonitor {version}",
+        HardwareSensors.PawnIoStatus,
+        $"Elevated: {(Environment.IsPrivilegedProcess ? "yes" : "no")}",
+    };
+    lines.AddRange(dumpSensorsSet.DumpSensors());
     foreach (var line in lines) Console.WriteLine(line);
     // Elevation (required for sensor access) launches via a UAC prompt that
     // doesn't inherit the parent's stdout, so also write to a fixed file
@@ -108,11 +116,16 @@ if (!allowMultiple)
     }
 }
 
-FileLog.Write($"JonsboMonitor {typeof(FrameBuilder).Assembly.GetName().Version?.ToString(3)} starting. interval={intervalMs}ms sensor={sensorMs}ms fahrenheit={FrameBuilder.UseFahrenheit}");
+FileLog.Write($"JonsboMonitor {version} starting. interval={intervalMs}ms sensor={sensorMs}ms fahrenheit={FrameBuilder.UseFahrenheit}");
 
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 AppDomain.CurrentDomain.ProcessExit += (_, _) => cts.Cancel();
+
+FileLog.Write(HardwareSensors.PawnIoInstalled
+    ? HardwareSensors.PawnIoStatus
+    : $"{HardwareSensors.PawnIoStatus}. Shown as 0: CPU temperature, CPU power, CPU clock, CPU voltage, CPU fan, case fan. " +
+      "To install it, run 'winget install namazso.PawnIO' or get it from https://pawnio.eu, then restart JonsboMonitor.");
 
 using var sensors = new HardwareSensors();
 using var device = new JonsboHidDevice();

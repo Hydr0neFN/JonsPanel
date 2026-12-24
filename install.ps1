@@ -13,18 +13,20 @@
   A scheduled task was chosen over a Windows Service because it needs no
   Service Control Manager registration, needs no LocalSystem/service-account
   plumbing, and is trivially un-installed with one Unregister-ScheduledTask
-  call — smaller footprint, matches "runs as ... a scheduled task" from the
+  call: smaller footprint, matches "runs as ... a scheduled task" from the
   brief.
 
 .PARAMETER PublishDir
-  Directory containing the published JonsboMonitor.exe. Defaults to the
-  standard `dotnet publish` output path for this project.
+  Directory containing JonsboMonitor.exe. Defaults to the folder of this
+  script if the exe is next to it (the unzipped release), else to the
+  `dotnet publish` output path of the repository.
 #>
 param(
-    [string]$PublishDir = (Join-Path $PSScriptRoot "src\JonsboMonitor\bin\Release\net8.0-windows\win-x64\publish"),
+    [string]$PublishDir = $(if (Test-Path (Join-Path $PSScriptRoot "JonsboMonitor.exe")) { $PSScriptRoot }
+        else { Join-Path $PSScriptRoot "src\JonsboMonitor\bin\Release\net10.0-windows\win-x64\publish" }),
 
     # Opt-in only: if the vendor task is found enabled, disable it ourselves
-    # instead of just refusing to install. Off by default — disabling someone
+    # instead of just refusing to install. Off by default: disabling someone
     # else's task is not something this script does silently.
     [switch]$DisableVendorTask
 )
@@ -33,13 +35,13 @@ $ErrorActionPreference = "Stop"
 
 $exePath = Join-Path $PublishDir "JonsboMonitor.exe"
 if (-not (Test-Path $exePath)) {
-    Write-Error "JonsboMonitor.exe not found at '$exePath'. Build it first:`n  cd src\JonsboMonitor`n  dotnet publish -c Release -r win-x64 --self-contained true"
+    Write-Error "JonsboMonitor.exe not found at '$exePath'. Unzip the release and run install.ps1 from that folder, or build first:`n  cd src\JonsboMonitor`n  dotnet publish -c Release -r win-x64 --self-contained true"
     exit 1
 }
 
 $taskName = "JonsboMonitorAlt"
 
-# Assert — not just warn — that the vendor's task stays disabled. Both apps
+# Assert (not just warn) that the vendor's task stays disabled. Both apps
 # fight over the same USB device, and install.ps1 must never be the thing
 # that lets the vendor task run alongside this replacement.
 function Assert-VendorTaskDisabled {
@@ -54,11 +56,11 @@ function Assert-VendorTaskDisabled {
     }
 
     if ($DisableVendorTask) {
-        Write-Host "Vendor task 'JONSBO_PC_Monitor' is $($vendorTask.State) — disabling it (-DisableVendorTask was passed)."
+        Write-Host "Vendor task 'JONSBO_PC_Monitor' is $($vendorTask.State). Disabling it (-DisableVendorTask was passed)."
         Disable-ScheduledTask -TaskName "JONSBO_PC_Monitor" -ErrorAction Stop | Out-Null
         $recheck = (Get-ScheduledTask -TaskName "JONSBO_PC_Monitor").State
         if ($recheck -ne "Disabled") {
-            throw "Tried to disable JONSBO_PC_Monitor but its state is still '$recheck'. Refusing to install — the two apps would fight over the same USB device."
+            throw "Tried to disable JONSBO_PC_Monitor but its state is still '$recheck'. Refusing to install: the two apps would fight over the same USB device."
         }
         Write-Host "Vendor task confirmed Disabled."
         return
