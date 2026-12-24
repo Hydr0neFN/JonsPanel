@@ -2,8 +2,10 @@
 
 [回到 README](../README.zh-TW.md)
 
-**實機測試：** 這一版（.NET 10、PawnIO）還在等實機測試。這裡的實機結果來自舊版（.NET 8、LibreHardwareMonitorLib 0.9.4）。
+**實機測試（2026-12-25）：** 這一版（.NET 10、PawnIO 2.2.0）在 [README](../README.zh-TW.md#測試硬體) 列的電腦上跑了 60 秒，抓得到面板，記憶體用量和 Windows 顯示的一樣，CPU 使用率也在同一個範圍（2% 到 6%）。其他實機結果來自舊版（.NET 8、LibreHardwareMonitorLib 0.9.4）。
 
+- **log 裡的數值：** `clock=` 是跑最快那顆核心的時脈，所以會比 Windows 顯示的高。
+  `vid=` 是主機板的 Vcore，不是 CPU 自己回報的 VID。
 - **沒裝 PawnIO：** CPU 溫度、功耗、時脈、電壓和兩個風扇都顯示 0。這時
   LibreHardwareMonitorLib 還是會列出部分 CPU 感測器，但數值是錯的
   （0，或 VID 顯示 1.55 V）。程式會忽略它們。

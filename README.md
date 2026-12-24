@@ -38,7 +38,7 @@ Checking fields against Windows performance counters and a sensor dump did find 
 
 ## Tested hardware
 
-**Hardware test:** this build (.NET 10, PawnIO) is waiting for a hardware test. The hardware results here come from the older build (.NET 8, LibreHardwareMonitorLib 0.9.4).
+**Hardware test (2026-12-25):** this build (.NET 10, PawnIO 2.2.0) ran for 60 seconds on this PC. It found the panel. RAM use matched Windows, and CPU load was in the same range (2 to 6 %). The other hardware results here come from the older build (.NET 8, LibreHardwareMonitorLib 0.9.4).
 
 Verified end to end on exactly this:
 
@@ -65,8 +65,8 @@ Get-Content .\SHA256SUMS.txt
 - To start the program at logon, unzip it to a folder that only an administrator can write, for example `C:\Program Files\JonsPanel`. Then open PowerShell as administrator in that folder and run `powershell -ExecutionPolicy Bypass -File .\install.ps1`. Run `uninstall.ps1` the same way to remove it.
 - The program has no window. Read `logs\jonsbo-monitor.log` next to the exe.
 - To check your setup, run `.\JonsboMonitor.exe --dump-sensors`, wait a few seconds and open `sensor-dump.txt` next to the exe. The first lines show the program version, the PawnIO state and whether it runs as administrator.
-- Tested: the older build, from source, on the hardware under [Tested hardware](#tested-hardware). For this build, GitHub Actions builds the zip, starts the exe on a Windows runner with no panel and no PawnIO, and installs and removes the task.
-- Not tested: this build with a panel or with PawnIO, and any other hardware or Windows version.
+- Tested: this build for 60 seconds, and the older build for longer, on the hardware under [Tested hardware](#tested-hardware). GitHub Actions also builds the zip, starts the exe on a Windows runner with no panel and no PawnIO, and installs and removes the task.
+- Not tested: any other hardware or Windows version.
 
 ## PawnIO
 

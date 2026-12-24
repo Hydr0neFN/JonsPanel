@@ -2,8 +2,10 @@
 
 [Back to README](../README.md)
 
-**Hardware test:** this build (.NET 10, PawnIO) is waiting for a hardware test. The hardware results here come from the older build (.NET 8, LibreHardwareMonitorLib 0.9.4).
+**Hardware test (2026-12-25):** this build (.NET 10, PawnIO 2.2.0) ran for 60 seconds on the PC in the [README](../README.md#tested-hardware). It found the panel. RAM use matched Windows, and CPU load was in the same range (2 to 6 %). The other hardware results here come from the older build (.NET 8, LibreHardwareMonitorLib 0.9.4).
 
+- **Values in the log:** `clock=` is the fastest core, so it is higher than the
+  speed that Windows shows. `vid=` is the board's Vcore, not the CPU's own VID.
 - **No PawnIO:** CPU temperature, power, clock, voltage and both fans show 0.
   LibreHardwareMonitorLib still lists some CPU sensors then, with wrong values
   (0, or 1.55 V for VID). The program ignores them.

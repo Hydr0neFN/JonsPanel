@@ -33,7 +33,7 @@ JonsPanel 的兩個數字是在電腦同時忙著別的事、負載 70% 到 90% 
 
 ## 測試硬體
 
-**實機測試：** 這一版（.NET 10、PawnIO）還在等實機測試。這裡的實機結果來自舊版（.NET 8、LibreHardwareMonitorLib 0.9.4）。
+**實機測試（2026-12-25）：** 這一版（.NET 10、PawnIO 2.2.0）在這台電腦上跑了 60 秒，抓得到面板，記憶體用量和 Windows 顯示的一樣，CPU 使用率也在同一個範圍（2% 到 6%）。其他實機結果來自舊版（.NET 8、LibreHardwareMonitorLib 0.9.4）。
 
 只在這一組上完整驗證過：
 
@@ -60,8 +60,8 @@ Get-Content .\SHA256SUMS.txt
 - 要在登入時自動啟動，先解壓縮到只有系統管理員能寫入的資料夾，例如 `C:\Program Files\JonsPanel`。再用系統管理員身分開 PowerShell，切到那個資料夾，執行 `powershell -ExecutionPolicy Bypass -File .\install.ps1`。要移除就用同樣方式執行 `uninstall.ps1`。
 - 程式沒有視窗。log 在 exe 旁邊的 `logs\jonsbo-monitor.log`。
 - 要檢查環境，執行 `.\JonsboMonitor.exe --dump-sensors`，等幾秒，再打開 exe 旁邊的 `sensor-dump.txt`。開頭幾行是程式版本、PawnIO 狀態，以及是否用系統管理員權限執行。
-- 測過：舊版（從原始碼建置）在[測試硬體](#測試硬體)上跑過。這一版由 GitHub Actions 建置 zip，在沒有面板、沒裝 PawnIO 的 Windows runner 上啟動 exe，並安裝、移除排程工作。
-- 沒測過：這一版接面板或搭配 PawnIO 執行，以及其他硬體和 Windows 版本。
+- 測過：在[測試硬體](#測試硬體)那台電腦上，這一版跑了 60 秒，舊版跑過更長的時間。GitHub Actions 另外會建置 zip，在沒有面板、沒裝 PawnIO 的 Windows runner 上啟動 exe，並安裝、移除排程工作。
+- 沒測過：其他硬體和 Windows 版本。
 
 ## PawnIO
 
