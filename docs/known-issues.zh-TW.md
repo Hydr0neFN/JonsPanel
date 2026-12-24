@@ -2,6 +2,11 @@
 
 [回到 README](../README.zh-TW.md)
 
+**實機測試：** 這一版（.NET 10、PawnIO）還在等實機測試。這裡的實機結果來自舊版（.NET 8、LibreHardwareMonitorLib 0.9.4）。
+
+- **沒裝 PawnIO：** CPU 溫度、功耗、時脈、電壓和兩個風扇都顯示 0。這時
+  LibreHardwareMonitorLib 還是會列出部分 CPU 感測器，但數值是錯的
+  （0，或 VID 顯示 1.55 V）。程式會忽略它們。
 - `HardwareSensors.cs` 的 CPU 風扇與機殼風扇分配，是「Super I/O 回報的前兩個
   風扇感測器」這種憑經驗猜的規則 —— Super I/O 晶片不會可靠標示哪個實體插座
   對應哪個。如果在這張板子上順序相反，就在 `HardwareSensors.Read()` 裡把兩個

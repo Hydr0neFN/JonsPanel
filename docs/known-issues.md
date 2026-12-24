@@ -2,6 +2,11 @@
 
 [Back to README](../README.md)
 
+**Hardware test:** this build (.NET 10, PawnIO) is waiting for a hardware test. The hardware results here come from the older build (.NET 8, LibreHardwareMonitorLib 0.9.4).
+
+- **No PawnIO:** CPU temperature, power, clock, voltage and both fans show 0.
+  LibreHardwareMonitorLib still lists some CPU sensors then, with wrong values
+  (0, or 1.55 V for VID). The program ignores them.
 - `HardwareSensors.cs`'s CPU-fan-vs-case-fan assignment is a best-effort
   "first two fan sensors reported by Super I/O" heuristic — Super I/O chips
   don't reliably label which physical header is which. If it's backwards

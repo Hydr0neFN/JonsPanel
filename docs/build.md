@@ -4,17 +4,17 @@
 
 ## Building
 
-Requires the **.NET 8 SDK** (not just the runtime) — 8.0.423 is installed
-on this machine at `C:\Program Files\dotnet\sdk` (via winget,
-`Microsoft.DotNet.SDK.8`).
+Requires the **.NET 10 SDK** (not just the runtime), for example from
+`winget install Microsoft.DotNet.SDK.10`. The release workflow uses SDK
+10.0.405.
 
 ```powershell
 cd src\JonsboMonitor
 dotnet publish -c Release -r win-x64 --self-contained true
-# Output: src\JonsboMonitor\bin\Release\net8.0-windows\win-x64\publish\JonsboMonitor.exe
+# Output: src\JonsboMonitor\bin\Release\net10.0-windows\win-x64\publish\JonsboMonitor.exe
 ```
 
-Targets `net8.0-windows`, not plain `net8.0` — this app is Windows-only
+Targets `net10.0-windows`, not plain `net10.0`. This app is Windows-only
 anyway (HID device access, elevation manifest, win-x64 RID), and the
 `-windows` TFM tags the assembly `SupportedOSPlatform("windows")` so the
 WMI calls used by the RAM-clock fallback (see
@@ -28,12 +28,19 @@ inside this project folder rather than the machine-wide NuGet cache.
 ```powershell
 # from the repo root, after publishing
 .\install.ps1
+
+# from an unzipped release folder (the exe is next to the script)
+powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
+
+CPU temperature, power, clock, voltage and the motherboard fans also need
+[PawnIO](https://pawnio.eu) 2.0 or later (`winget install namazso.PawnIO`).
+The script does not install it.
 
 This registers (and immediately starts) a Scheduled Task named
 `JonsboMonitorAlt` that launches `JonsboMonitor.exe` at logon, elevated
 (required — LibreHardwareMonitorLib needs administrator rights to read
-MSR/SMBus/Super I/O sensors) and with no console window.
+MSR/SMBus/Super I/O sensors through PawnIO) and with no console window.
 
 It deliberately does **not** touch, re-enable, or otherwise interact with
 the original `JONSBO_PC_Monitor` scheduled task by default, which stays

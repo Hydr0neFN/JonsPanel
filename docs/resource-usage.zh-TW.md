@@ -2,6 +2,9 @@
 
 [回到 README](../README.zh-TW.md)
 
+這裡的數字都是舊版（.NET 8、LibreHardwareMonitorLib 0.9.4）量的。目前這一版
+還沒量過。
+
 **原廠（JONSBO PC Monitor，Electron）：** 這是實測來的，沒有用估算 —— 34.4 小時開機時間裡
 累積 3,966 秒 CPU 時間 = 持續佔用**單一核心的 3.20%**，分散在 Electron 主程序、
 4 個子程序與 `SystemInfos.exe`。
@@ -31,8 +34,8 @@ Get-Process JonsboMonitor | Select-Object WorkingSet64, PrivateMemorySize64, CPU
   穩態，並沒有記憶體洩漏。**Private working set**（不被共用之獨立式 .NET runtime
   分頁墊高的部分，也是跟原版比更公平的數字）才是對 <30MB 目標真正有意義的；
   total WS 含了獨立式 .NET runtime 自己的共用分頁，單檔獨立式發行不管應用程式
-  層怎麼修剪，都壓不到某個底線以下。依賴框架的發行（改用機器上已裝的 .NET
-  8.0.29 runtime，不打包）已經建置好了，如果 total WS 比安裝簡便更重要，這是
+  層怎麼修剪，都壓不到某個底線以下。舊版 .NET 8 曾經建置過依賴框架的發行（改用機器上已裝的
+  8.0.29 runtime，不打包），如果 total WS 比安裝簡便更重要，這是
   一個實際選項；還沒換上去做實際比較。
 - **原廠（JONSBO PC Monitor，Electron），供參考：** 持續佔用單一核心 3.20%
   （見上文），沒有量 working set —— 它的程序拆成 5 個以上的 OS 程序，單一可比的

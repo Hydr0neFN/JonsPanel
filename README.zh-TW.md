@@ -33,6 +33,8 @@ JonsPanel 的兩個數字是在電腦同時忙著別的事、負載 70% 到 90% 
 
 ## 測試硬體
 
+**實機測試：** 這一版（.NET 10、PawnIO）還在等實機測試。這裡的實機結果來自舊版（.NET 8、LibreHardwareMonitorLib 0.9.4）。
+
 只在這一組上完整驗證過：
 
 - **面板：** JONSBO 機殼螢幕，USB HID VID `0x5131` / PID `0x2007`
@@ -54,15 +56,28 @@ Get-Content .\SHA256SUMS.txt
 ```
 
 - 程式沒有程式碼簽章，Windows SmartScreen 可能會跳警告。
-- 需要系統管理員權限，因為感測器函式庫要讀 CPU 和主機板的暫存器。它會載入 WinRing0 核心驅動程式，並在 exe 旁邊寫出 `JonsboMonitor.sys`。
-- zip 裡沒有安裝指令碼。要在登入時啟動，先解壓縮到只有系統管理員能寫入的資料夾，例如 `C:\Program Files\JonsPanel`，再從這個 repository 取得 `install.ps1`，執行 `.\install.ps1 -PublishDir 'C:\Program Files\JonsPanel'`。
+- 需要系統管理員權限，因為感測器函式庫要讀 CPU 和主機板的暫存器。
+- 要在登入時自動啟動，先解壓縮到只有系統管理員能寫入的資料夾，例如 `C:\Program Files\JonsPanel`。再用系統管理員身分開 PowerShell，切到那個資料夾，執行 `powershell -ExecutionPolicy Bypass -File .\install.ps1`。要移除就用同樣方式執行 `uninstall.ps1`。
 - 程式沒有視窗。log 在 exe 旁邊的 `logs\jonsbo-monitor.log`。
-- 測過：在[測試硬體](#測試硬體)上用原始碼建置的版本。zip 由 GitHub Actions 建置，並在沒有面板的 Windows runner 上啟動一次。
-- 沒測過：發佈的 zip 在裝有面板的 PC 上執行，以及其他硬體和 Windows 版本。
+- 要檢查環境，執行 `.\JonsboMonitor.exe --dump-sensors`，等幾秒，再打開 exe 旁邊的 `sensor-dump.txt`。開頭幾行是程式版本、PawnIO 狀態，以及是否用系統管理員權限執行。
+- 測過：舊版（從原始碼建置）在[測試硬體](#測試硬體)上跑過。這一版由 GitHub Actions 建置 zip，在沒有面板、沒裝 PawnIO 的 Windows runner 上啟動 exe，並安裝、移除排程工作。
+- 沒測過：這一版接面板或搭配 PawnIO 執行，以及其他硬體和 Windows 版本。
+
+## PawnIO
+
+CPU 溫度、功耗、時脈、電壓和主機板風扇轉速，需要 [PawnIO](https://pawnio.eu) 驅動程式 2.0 以上版本。JonsPanel 沒有附上它，也不會幫你安裝。請到 <https://pawnio.eu> 下載，或執行：
+
+```powershell
+winget install namazso.PawnIO
+```
+
+裝好後重新啟動 JonsboMonitor。
+
+沒裝 PawnIO 程式照樣能跑。CPU 負載、GPU 各項數值、記憶體用量和總量、記憶體時脈、日期和時間都正常。CPU 溫度、功耗、時脈、電壓、CPU 風扇和機殼風扇會顯示 0。程式啟動時會在 log 寫明。
 
 ## 建置與安裝
 
-需要 .NET 8 SDK。
+需要 .NET 10 SDK。
 
 ```powershell
 cd src\JonsboMonitor
@@ -71,7 +86,7 @@ cd ..\..
 .\install.ps1        # 要移除就跑 .\uninstall.ps1
 ```
 
-`install.ps1` 會建立並啟動排程工作 `JonsboMonitorAlt`，登入時以系統管理員權限執行（感測器函式庫需要）。原廠的 `JONSBO_PC_Monitor` 工作還啟用時它會拒絕安裝，因為兩邊會搶同一個裝置；加 `-DisableVendorTask` 就由它代為停用。
+`install.ps1` 會建立並啟動排程工作 `JonsboMonitorAlt`，登入時以系統管理員權限執行（感測器函式庫需要；部分數值還需要 PawnIO）。原廠的 `JONSBO_PC_Monitor` 工作還啟用時它會拒絕安裝，因為兩邊會搶同一個裝置；加 `-DisableVendorTask` 就由它代為停用。
 
 參數：`--interval-ms=N`（重送間隔，預設 200）、`--sensor-ms=N`（感測器更新，預設 2000）、`--fahrenheit`。log 在 exe 旁邊的 `logs/jonsbo-monitor.log`。其他見[建置說明](docs/build.zh-TW.md)、[執行行為](docs/runtime.zh-TW.md)和[檔案配置](docs/layout.zh-TW.md)。
 

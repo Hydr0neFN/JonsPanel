@@ -38,6 +38,8 @@ Checking fields against Windows performance counters and a sensor dump did find 
 
 ## Tested hardware
 
+**Hardware test:** this build (.NET 10, PawnIO) is waiting for a hardware test. The hardware results here come from the older build (.NET 8, LibreHardwareMonitorLib 0.9.4).
+
 Verified end to end on exactly this:
 
 - **Panel:** JONSBO case display, USB HID VID `0x5131` / PID `0x2007`
@@ -59,15 +61,28 @@ Get-Content .\SHA256SUMS.txt
 ```
 
 - The program is not code signed. Windows SmartScreen can show a warning.
-- It needs administrator rights, because the sensor library reads CPU and motherboard registers. To do this it loads the WinRing0 kernel driver, which it writes next to the exe as `JonsboMonitor.sys`.
-- The zip has no install script. To start the program at logon, unzip it to a folder that only an administrator can write, for example `C:\Program Files\JonsPanel`. Then take `install.ps1` from this repository and run `.\install.ps1 -PublishDir 'C:\Program Files\JonsPanel'`.
+- It needs administrator rights, because the sensor library reads CPU and motherboard registers.
+- To start the program at logon, unzip it to a folder that only an administrator can write, for example `C:\Program Files\JonsPanel`. Then open PowerShell as administrator in that folder and run `powershell -ExecutionPolicy Bypass -File .\install.ps1`. Run `uninstall.ps1` the same way to remove it.
 - The program has no window. Read `logs\jonsbo-monitor.log` next to the exe.
-- Tested: a build from source on the hardware under [Tested hardware](#tested-hardware). GitHub Actions builds the zip and starts the exe once on a Windows runner with no panel.
-- Not tested: the released zip on a PC with a panel, and any other hardware or Windows version.
+- To check your setup, run `.\JonsboMonitor.exe --dump-sensors`, wait a few seconds and open `sensor-dump.txt` next to the exe. The first lines show the program version, the PawnIO state and whether it runs as administrator.
+- Tested: the older build, from source, on the hardware under [Tested hardware](#tested-hardware). For this build, GitHub Actions builds the zip, starts the exe on a Windows runner with no panel and no PawnIO, and installs and removes the task.
+- Not tested: this build with a panel or with PawnIO, and any other hardware or Windows version.
+
+## PawnIO
+
+CPU temperature, CPU power, CPU clock, CPU voltage and the motherboard fans need the [PawnIO](https://pawnio.eu) driver, version 2.0 or later. JonsPanel does not include it and does not install it. Get it from <https://pawnio.eu>, or run:
+
+```powershell
+winget install namazso.PawnIO
+```
+
+Then restart JonsboMonitor.
+
+Without PawnIO the program still runs. CPU load, the GPU values, RAM used and total, RAM clock, date and time work. CPU temperature, CPU power, CPU clock, CPU voltage, CPU fan and case fan show 0. The log says this at start.
 
 ## Build and install
 
-You need the .NET 8 SDK.
+You need the .NET 10 SDK.
 
 ```powershell
 cd src\JonsboMonitor
@@ -76,7 +91,7 @@ cd ..\..
 .\install.ps1        # remove again with .\uninstall.ps1
 ```
 
-`install.ps1` creates and starts a scheduled task, `JonsboMonitorAlt`, that runs the exe elevated at logon (the sensor library needs administrator rights). It refuses to install while the vendor's `JONSBO_PC_Monitor` task is enabled, since both would fight over the device; `-DisableVendorTask` disables it for you.
+`install.ps1` creates and starts a scheduled task, `JonsboMonitorAlt`, that runs the exe elevated at logon (the sensor library needs administrator rights, and PawnIO for some values). It refuses to install while the vendor's `JONSBO_PC_Monitor` task is enabled, since both would fight over the device; `-DisableVendorTask` disables it for you.
 
 Options: `--interval-ms=N` (resend, default 200), `--sensor-ms=N` (sensor refresh, default 2000), `--fahrenheit`. The log is `logs/jonsbo-monitor.log` next to the exe. More in [build notes](docs/build.md), [runtime behaviour](docs/runtime.md) and [file layout](docs/layout.md).
 

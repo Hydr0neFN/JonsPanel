@@ -8,7 +8,7 @@
                            (interoperability documentation — describes the
                            observed wire format in prose, no vendor source)
   prototype/test_frame.py   Python/hidapi validation script (project-local .venv)
-  src/JonsboMonitor/        the actual replacement, C#/.NET 8
+  src/JonsboMonitor/        the actual replacement, C#/.NET 10
     JonsboHidDevice.cs      VID/PID auto-detect + open/write, HidSharp
     HardwareSensors.cs      LibreHardwareMonitorLib -> SensorSnapshot
     FrameBuilder.cs         SensorSnapshot -> 64-byte frame (mirrors device_hid.js exactly)

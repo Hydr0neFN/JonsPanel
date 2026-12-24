@@ -6,6 +6,9 @@
   port, and no dependency on which USB hub/port it's plugged into.
 - If the device isn't found (unplugged, or a different JONSBO SKU), it
   logs once and retries every 5 seconds. It never busy-spins.
+- Without PawnIO it writes one log line at start (missing values, how to
+  install PawnIO) and keeps running. The missing values show 0. Restart the
+  program after installing PawnIO.
 - Sensor values refresh every 2000ms by default (the vendor app polls every
   1000ms); the HID frame is resent every 200ms by default (this one
   matches the vendor app — `getSendIntervalTime()` returns a constant

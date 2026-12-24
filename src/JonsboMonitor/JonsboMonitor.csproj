@@ -11,7 +11,7 @@
          become no-ops with WinExe and no attached console, which is fine:
          they still work when run manually from a terminal. -->
     <OutputType>WinExe</OutputType>
-    <!-- net8.0-windows (not plain net8.0): this app is Windows-only anyway
+    <!-- net10.0-windows (not plain net10.0): this app is Windows-only anyway
          (HID device access, elevation manifest, win-x64 RID); the -windows
          TFM tags the assembly SupportedOSPlatform("windows") so the CA1416
          warnings from the WMI RAM-clock fallback resolve cleanly instead of
