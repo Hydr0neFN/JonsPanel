@@ -20,27 +20,33 @@ anyway (HID device access, elevation manifest, win-x64 RID), and the
 WMI calls used by the RAM-clock fallback (see
 [known issues](known-issues.md)) don't need per-call warning suppression.
 
-`nuget.config` at the repo root points package restore at `./packages`
-inside this project folder rather than the machine-wide NuGet cache.
-
 ## Installing
 
-```powershell
-# from the repo root, after publishing
-.\install.ps1
+In PowerShell as administrator, from the repo root, after publishing:
 
-# from an unzipped release folder (the exe is next to the script)
-powershell -ExecutionPolicy Bypass -File .\install.ps1
+```powershell
+$dir = "C:\Program Files\JonsPanel"
+New-Item -ItemType Directory -Force $dir
+Copy-Item src\JonsboMonitor\bin\Release\net10.0-windows\win-x64\publish\JonsboMonitor.exe, install.ps1, uninstall.ps1 $dir
+powershell -ExecutionPolicy Bypass -File "$dir\install.ps1"
 ```
+
+For a release, unzip it into that folder and run `install.ps1` there.
+
+The task runs as SYSTEM, so `install.ps1` refuses a folder that a normal
+account can change, for example Downloads or a clone in your profile. Do not
+move an old folder to `C:\Program Files`: it can keep its old rights. To
+update, run `uninstall.ps1`, replace the files and run `install.ps1` again.
 
 CPU temperature, power, clock, voltage and the motherboard fans also need
 [PawnIO](https://pawnio.eu) 2.0 or later (`winget install namazso.PawnIO`).
 The script does not install it.
 
 This registers (and immediately starts) a Scheduled Task named
-`JonsboMonitorAlt` that launches `JonsboMonitor.exe` at logon, elevated
-(required — LibreHardwareMonitorLib needs administrator rights to read
-MSR/SMBus/Super I/O sensors through PawnIO) and with no console window.
+`JonsboMonitorAlt` that launches `JonsboMonitor.exe` at logon as SYSTEM
+(LibreHardwareMonitorLib needs administrator rights to read MSR/SMBus/Super
+I/O sensors through PawnIO) and with no console window. The program keeps
+running after you sign out, and each logon starts it again.
 
 It deliberately does **not** touch, re-enable, or otherwise interact with
 the original `JONSBO_PC_Monitor` scheduled task by default, which stays

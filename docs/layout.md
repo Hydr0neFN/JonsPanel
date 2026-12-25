@@ -14,7 +14,7 @@
     FrameBuilder.cs         SensorSnapshot -> 64-byte frame (mirrors device_hid.js exactly)
     Program.cs               retry/backoff loop, CLI flags, logging
   install.ps1 / uninstall.ps1   Scheduled Task management
-  nuget.config              keeps `dotnet restore` local to this project folder
+  nuget.config              nuget.org is the only package source
 ```
 
 The top level also holds `CONTACT.md` and `LICENSE`.

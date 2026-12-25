@@ -53,7 +53,7 @@ ax.set_xlim(0, 3.7)
 ax.set_xlabel("CPU, % of one core")
 ax.set_title("The same little display for less than a quarter of the CPU", loc="left")
 clean(ax)
-finish(fig, "cpu.png", "docs/resource-usage.md. Vendor app: average over 34.4 h. JonsPanel: steady state on a PC that was 70-90 % busy.", y=-0.1)
+finish(fig, "cpu.png", "docs/resource-usage.md. Vendor app: average over 34.4 h. JonsPanel: older .NET 8 build, steady state, PC 70-90 % busy.", y=-0.1)
 
 FILL = {"hdr": "#dddddd", "cpu": OURS_PALE, "gpu": "#cfe8f7", "fan": "#cdeee2",
         "time": "#f1dbe9", "ram": "#fff0b3", "ui": "#ececec", "unit": "#ffffff", "pad": "#fafafa"}

@@ -5,7 +5,7 @@
 - Auto-detects the panel by VID `0x5131` / PID `0x2007` — no hardcoded COM
   port, and no dependency on which USB hub/port it's plugged into.
 - If the device isn't found (unplugged, or a different JONSBO SKU), it
-  logs once and retries every 5 seconds. It never busy-spins.
+  retries every 5 seconds and logs each attempt. It never busy-spins.
 - Without PawnIO it writes one log line at start (missing values, how to
   install PawnIO) and keeps running. The missing values show 0. Restart the
   program after installing PawnIO.
@@ -32,13 +32,3 @@
   flags below are exempt from the guard by design — they read sensors
   only, return before the HID device is ever opened, and never write to
   the panel, so they're safe to run alongside the real instance.
-
-**Interaction with `power-profiles\Watch-GameProcess.ps1`:** that script's
-`$killProcesses` list kills anything named `JONSBO PC Monitor` (the
-vendor's process name) when a watched game starts, on the theory that a
-sensor-polling process isn't worth its DPC-latency cost during a match.
-This replacement's process is named `JonsboMonitor`, which does **not**
-match that entry by design — it isn't added to the kill list here, and
-nothing in `power-profiles\` is touched by this project. The replacement
-is meant to be cheap enough (see [resource usage](resource-usage.md)) to
-just keep running during a match, unlike the vendor app it replaces.

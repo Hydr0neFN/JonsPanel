@@ -2,20 +2,21 @@
 
 [Back to README](../README.md)
 
-**Hardware test (2026-12-25):** this build (.NET 10, PawnIO 2.2.0) ran for 60 seconds on the PC in the [README](../README.md#tested-hardware). It found the panel. RAM use matched Windows, and CPU load was in the same range (2 to 6 %). The other hardware results here come from the older build (.NET 8, LibreHardwareMonitorLib 0.9.4).
+**Hardware test (2026-12-25):** a test build of this version (.NET 10, PawnIO 2.2.0) ran for 60 seconds on the PC in the [README](../README.md#tested-hardware). It found the panel. RAM use matched Windows, and CPU load was in the same range (2 to 6 %). The other hardware results here come from the older build (.NET 8, LibreHardwareMonitorLib 0.9.4).
 
 - **Values in the log:** `clock=` is the fastest core, so it is higher than the
   speed that Windows shows. `vid=` is the board's Vcore, not the CPU's own VID.
 - **No PawnIO:** CPU temperature, power, clock, voltage and both fans show 0.
   LibreHardwareMonitorLib still lists some CPU sensors then, with wrong values
-  (0, or 1.55 V for VID). The program ignores them.
+  (0, or 1.55 V for VID). The program ignores them. This comes from the source
+  code and from a Windows runner, not from a real PC.
 - `HardwareSensors.cs`'s CPU-fan-vs-case-fan assignment is a best-effort
-  "first two fan sensors reported by Super I/O" heuristic — Super I/O chips
+  "first two spinning fans of the Super I/O chip" heuristic — Super I/O chips
   don't reliably label which physical header is which. If it's backwards
   on this board, swap the two indices in `HardwareSensors.Read()` (search
   for `fanRpms[0]` / `fanRpms[1]`), or dump the actual sensor names with
   `JonsboMonitor.exe --dump-sensors` (see below) and hardcode by name.
-- GPU sensor names vary by vendor/driver; `BestOf()` tries a few common
+- GPU sensor names vary by vendor/driver; `BestOfSensor()` tries a few common
   substrings ("gpu core", "d3d 3d", etc.) with a fallback to "whatever's
   first" rather than failing outright.
 - **CPU VID, fixed:** the CPU hardware node's own per-core `"Core #N VID"`
@@ -43,4 +44,4 @@
   to the exe, then exits — the tool used to find the real Vcore/RAM-clock
   sensor names above. Useful any time a field looks wrong on a new board:
   run it, `grep` for the field you're chasing, and re-point the relevant
-  `BestOf(...)` call in `HardwareSensors.cs` at the real sensor name.
+  `BestOfSensor(...)` call in `HardwareSensors.cs` at the real sensor name.

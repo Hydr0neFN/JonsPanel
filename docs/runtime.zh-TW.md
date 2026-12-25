@@ -4,7 +4,7 @@
 
 - 靠 VID `0x5131` / PID `0x2007` 自動找面板 —— 沒有寫死的 COM 埠，插在哪個 USB
   hub/埠都沒差。
-- 找不到裝置時（沒插，或是別款 JONSBO SKU），它記一次 log，然後每 5 秒重試。
+- 找不到裝置時（沒插，或是別款 JONSBO SKU），每 5 秒重試一次，每次都在 log 記一行。
   不會忙等。
 - 沒裝 PawnIO 時，啟動時在 log 寫一行（缺哪些數值、怎麼安裝），然後照常執行。
   缺的數值顯示 0。裝好 PawnIO 後要重新啟動程式。
@@ -25,11 +25,3 @@
   `--allow-multiple`（只供測試）。下面的 `--dump-sensors` 和 `--bench-seconds`
   診斷旗標設計上不受這個保護限制 —— 它們只讀感測器，在開 HID 裝置之前就 return，
   也從不寫入面板，所以可以跟正式執行個體一起跑。
-
-**跟 `power-profiles\Watch-GameProcess.ps1` 的關係：** 那支指令碼的
-`$killProcesses` 清單會在監看的遊戲啟動時，砍掉任何叫 `JONSBO PC Monitor`
-（原廠的程序名稱）的東西，理由是比賽期間不值得為了感測器輪詢程序多吃 DPC
-延遲。這支替代程式的程序叫 `JonsboMonitor`，設計上**不會**對到那一條 —— 這裡沒
-把它加進終止清單，`power-profiles\` 裡的東西本專案也一概不碰。這支程式夠省資源
-（見 [資源用量](resource-usage.zh-TW.md)），比賽期間照樣開著就行，跟它取代的
-原廠應用程式不同。

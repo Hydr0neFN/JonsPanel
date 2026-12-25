@@ -2,20 +2,21 @@
 
 [回到 README](../README.zh-TW.md)
 
-**實機測試（2026-12-25）：** 這一版（.NET 10、PawnIO 2.2.0）在 [README](../README.zh-TW.md#測試硬體) 列的電腦上跑了 60 秒，抓得到面板，記憶體用量和 Windows 顯示的一樣，CPU 使用率也在同一個範圍（2% 到 6%）。其他實機結果來自舊版（.NET 8、LibreHardwareMonitorLib 0.9.4）。
+**實機測試（2026-12-25）：** 發佈前的測試版（.NET 10、PawnIO 2.2.0）在 [README](../README.zh-TW.md#測試硬體) 列的電腦上跑了 60 秒，抓得到面板，記憶體用量和 Windows 顯示的一樣，CPU 使用率也在同一個範圍（2% 到 6%）。其他實機結果來自舊版（.NET 8、LibreHardwareMonitorLib 0.9.4）。
 
 - **log 裡的數值：** `clock=` 是跑最快那顆核心的時脈，所以會比 Windows 顯示的高。
   `vid=` 是主機板的 Vcore，不是 CPU 自己回報的 VID。
 - **沒裝 PawnIO：** CPU 溫度、功耗、時脈、電壓和兩個風扇都顯示 0。這時
   LibreHardwareMonitorLib 還是會列出部分 CPU 感測器，但數值是錯的
-  （0，或 VID 顯示 1.55 V）。程式會忽略它們。
-- `HardwareSensors.cs` 的 CPU 風扇與機殼風扇分配，是「Super I/O 回報的前兩個
-  風扇感測器」這種憑經驗猜的規則 —— Super I/O 晶片不會可靠標示哪個實體插座
+  （0，或 VID 顯示 1.55 V）。程式會忽略它們。以上是看原始碼、加上在 Windows runner
+  上跑過得到的結果，還沒在真的電腦上試過。
+- `HardwareSensors.cs` 的 CPU 風扇與機殼風扇分配，是「Super I/O 晶片上前兩個
+  有在轉的風扇」這種憑經驗猜的規則 —— Super I/O 晶片不會可靠標示哪個實體插座
   對應哪個。如果在這張板子上順序相反，就在 `HardwareSensors.Read()` 裡把兩個
   索引對調（搜尋 `fanRpms[0]` / `fanRpms[1]`），或用
   `JonsboMonitor.exe --dump-sensors` 把實際感測器名稱倒出來（見下文）再照名稱
   寫死。
-- GPU 感測器名稱因廠商/驅動而異；`BestOf()` 會試幾個常見子字串（"gpu core"、
+- GPU 感測器名稱因廠商/驅動而異；`BestOfSensor()` 會試幾個常見子字串（"gpu core"、
   "d3d 3d" 等），都找不到就退回「抓到什麼用什麼」，不會直接失敗。
 - **CPU VID，已修：** CPU 硬體節點自己的各核心 `"Core #N VID"` 感測器在這張
   板子上*不是*真實電壓 —— 不管負載多少都讀到固定的 ~0.22-0.24V，已用
@@ -36,4 +37,4 @@
   類型 / 數值）印到 stdout 和 exe 旁的 `sensor-dump.txt`，然後結束 —— 上面那些
   真正的 Vcore/RAM 時脈感測器名稱就是這樣找出來的。新板子上任何欄位看起來不對
   時都很好用：跑一下、`grep` 你要找的欄位，再把 `HardwareSensors.cs` 裡對應的
-  `BestOf(...)` 指到實際的感測器名稱。
+  `BestOfSensor(...)` 指到實際的感測器名稱。

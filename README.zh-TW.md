@@ -15,11 +15,11 @@
 
 # JonsPanel：JONSBO 機殼小螢幕的輕量驅動程式
 
-我的機殼上有一塊小面板，顯示溫度、負載、風扇轉速和時間。原廠程式是 Electron，帶著四個子行程，外加一個 `SystemInfos.exe`，為了讓那幾個數字一直跳，整天吃掉一個 CPU 核心的 3.2%。JonsPanel 用一個沒有視窗的 .NET 程式送同樣的位元組，大約 0.7%。
+我的機殼上有一塊小面板，顯示溫度、負載、風扇轉速和時間。原廠程式是 Electron，帶著四個子行程，外加一個 `SystemInfos.exe`，為了讓那幾個數字一直跳，整天吃掉一個 CPU 核心的 3.2%。JonsPanel 用一個沒有視窗的 .NET 程式送同樣的位元組，舊版實測大約 0.7%。
 
-![CPU 用量（單一核心百分比）：原廠程式 3.2，JonsPanel 第一版 1.263，目前 0.7](docs/img/cpu.png)
+![CPU 用量（單一核心百分比）：原廠程式 3.2，JonsPanel 第一版 1.263，最佳化後 0.7](docs/img/cpu.png)
 
-JonsPanel 的兩個數字是在電腦同時忙著別的事、負載 70% 到 90% 的時候量的，原廠那個是 34.4 小時的平均，所以倍數看個大概就好。原本的目標是 0.3% 以下，沒有達到。private working set 大約跑 9 分鐘後穩定在 29.5 MB（total 65 MB，多半是一起打包的 .NET runtime），之後不再增加。[量法與數字](docs/resource-usage.zh-TW.md)。
+JonsPanel 的兩個數字都是舊的 .NET 8 版量的，目前這一版還沒量過。量的時候電腦同時忙著別的事，負載 70% 到 90%；原廠那個則是 34.4 小時的平均，所以倍數看個大概就好。原本的目標是 0.3% 以下，沒有達到。同樣是舊版，private working set 大約跑 9 分鐘後穩定在 29.5 MB（total 65 MB，多半是一起打包的 .NET runtime），之後不再增加。[量法與數字](docs/resource-usage.zh-TW.md)。
 
 ## 它根本不是螢幕
 
@@ -33,7 +33,7 @@ JonsPanel 的兩個數字是在電腦同時忙著別的事、負載 70% 到 90% 
 
 ## 測試硬體
 
-**實機測試（2026-12-25）：** 這一版（.NET 10、PawnIO 2.2.0）在這台電腦上跑了 60 秒，抓得到面板，記憶體用量和 Windows 顯示的一樣，CPU 使用率也在同一個範圍（2% 到 6%）。其他實機結果來自舊版（.NET 8、LibreHardwareMonitorLib 0.9.4）。
+**實機測試（2026-12-25）：** 發佈前的測試版（.NET 10、PawnIO 2.2.0）在這台電腦上跑了 60 秒，抓得到面板，記憶體用量和 Windows 顯示的一樣，CPU 使用率也在同一個範圍（2% 到 6%）。其他實機結果來自舊版（.NET 8、LibreHardwareMonitorLib 0.9.4）。
 
 只在這一組上完整驗證過：
 
@@ -42,7 +42,7 @@ JonsPanel 的兩個數字是在電腦同時忙著別的事、負載 70% 到 90% 
 - **CPU／GPU：** AMD Ryzen 7 7700、AMD Radeon RX 9070 XT
 - **作業系統：** Windows 11 build 26200
 
-其他硬體都**沒測過**。不同主機板、不同 Super I/O 晶片的感測器名稱不一樣，`HardwareSensors.cs` 是靠名稱比對找的。換一張板子就跑 `JonsboMonitor.exe --dump-sensors`，再把 `BestOf(...)` 改成你機器上的感測器名稱。
+其他硬體都**沒測過**。不同主機板、不同 Super I/O 晶片的感測器名稱不一樣，`HardwareSensors.cs` 是靠名稱比對找的。換一張板子就跑 `JonsboMonitor.exe --dump-sensors`，再把 `BestOfSensor(...)` 改成你機器上的感測器名稱。
 
 ## 下載
 
@@ -55,13 +55,22 @@ Get-FileHash .\JonsPanel-0.1.0-win-x64.zip -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
+有裝 [GitHub CLI](https://cli.github.com) 的話，還可以確認這個檔案是 GitHub Actions 用這個 repo 建置出來的：
+
+```powershell
+gh attestation verify .\JonsPanel-0.1.0-win-x64.zip --repo Hydr0neFN/JonsPanel
+```
+
 - 程式沒有程式碼簽章，Windows SmartScreen 可能會跳警告。
 - 需要系統管理員權限，因為感測器函式庫要讀 CPU 和主機板的暫存器。
-- 要在登入時自動啟動，先解壓縮到只有系統管理員能寫入的資料夾，例如 `C:\Program Files\JonsPanel`。再用系統管理員身分開 PowerShell，切到那個資料夾，執行 `powershell -ExecutionPolicy Bypass -File .\install.ps1`。要移除就用同樣方式執行 `uninstall.ps1`。
+- 要在登入時自動啟動，先建立新資料夾 `C:\Program Files\JonsPanel`，把 zip 解壓縮到裡面。再用系統管理員身分開 PowerShell，切到那個資料夾，執行 `powershell -ExecutionPolicy Bypass -File .\install.ps1`。要移除就用同樣方式執行 `uninstall.ps1`。
+- 排程工作會用 SYSTEM 帳號執行程式，所以一般帳號改得動的資料夾（例如「下載」），`install.ps1` 一律不裝。也不要把舊資料夾直接搬進 `C:\Program Files`，它可能還留著原本的權限。
+- 要更新版本，先執行 `uninstall.ps1`，換掉檔案，再執行一次 `install.ps1`。
 - 程式沒有視窗。log 在 exe 旁邊的 `logs\jonsbo-monitor.log`。
 - 要檢查環境，執行 `.\JonsboMonitor.exe --dump-sensors`，等幾秒，再打開 exe 旁邊的 `sensor-dump.txt`。開頭幾行是程式版本、PawnIO 狀態，以及是否用系統管理員權限執行。
-- 測過：在[測試硬體](#測試硬體)那台電腦上，這一版跑了 60 秒，舊版跑過更長的時間。GitHub Actions 另外會建置 zip，在沒有面板、沒裝 PawnIO 的 Windows runner 上啟動 exe，並安裝、移除排程工作。
-- 沒測過：其他硬體和 Windows 版本。
+- 測過：在[測試硬體](#測試硬體)那台電腦上，發佈前的測試版跑了 60 秒，舊版跑過更長的時間。GitHub Actions 另外會建置 zip，在沒有面板、沒裝 PawnIO 的 Windows runner 上啟動 exe，並安裝、移除排程工作。
+- 沒測過：在真的電腦上用排程工作（SYSTEM 帳號）執行，以及其他硬體和 Windows 版本。
+- zip 裡附的是英文版 README，裡面的連結和圖片要到 [GitHub 頁面](https://github.com/Hydr0neFN/JonsPanel)才能看。
 
 ## PawnIO
 
@@ -73,7 +82,7 @@ winget install namazso.PawnIO
 
 裝好後重新啟動 JonsboMonitor。
 
-沒裝 PawnIO 程式照樣能跑。CPU 負載、GPU 各項數值、記憶體用量和總量、記憶體時脈、日期和時間都正常。CPU 溫度、功耗、時脈、電壓、CPU 風扇和機殼風扇會顯示 0。程式啟動時會在 log 寫明。
+沒裝 PawnIO 程式照樣能跑。CPU 負載、GPU 各項數值、記憶體用量和總量、記憶體時脈、日期和時間都正常。CPU 溫度、功耗、時脈、電壓、CPU 風扇和機殼風扇會顯示 0。程式啟動時會在 log 寫明。以上是看原始碼、加上在 Windows runner 上跑過得到的結果，還沒在真的電腦上試過。
 
 ## 建置與安裝
 
@@ -83,16 +92,25 @@ winget install namazso.PawnIO
 cd src\JonsboMonitor
 dotnet publish -c Release -r win-x64 --self-contained true
 cd ..\..
-.\install.ps1        # 要移除就跑 .\uninstall.ps1
 ```
 
-`install.ps1` 會建立並啟動排程工作 `JonsboMonitorAlt`，登入時以系統管理員權限執行（感測器函式庫需要；部分數值還需要 PawnIO）。原廠的 `JONSBO_PC_Monitor` 工作還啟用時它會拒絕安裝，因為兩邊會搶同一個裝置；加 `-DisableVendorTask` 就由它代為停用。
+接著用系統管理員身分開 PowerShell：
+
+```powershell
+$dir = "C:\Program Files\JonsPanel"
+New-Item -ItemType Directory -Force $dir
+Copy-Item src\JonsboMonitor\bin\Release\net10.0-windows\win-x64\publish\JonsboMonitor.exe, install.ps1, uninstall.ps1 $dir
+powershell -ExecutionPolicy Bypass -File "$dir\install.ps1"    # 要移除就跑 uninstall.ps1
+```
+
+`install.ps1` 會建立並啟動排程工作 `JonsboMonitorAlt`，登入時用 SYSTEM 帳號執行（感測器函式庫需要系統管理員權限，部分數值還需要 PawnIO）。一般帳號改得動的資料夾，它不會裝。原廠的 `JONSBO_PC_Monitor` 工作還啟用時它會拒絕安裝，因為兩邊會搶同一個裝置；加 `-DisableVendorTask` 就由它代為停用。
 
 參數：`--interval-ms=N`（重送間隔，預設 200）、`--sensor-ms=N`（感測器更新，預設 2000）、`--fahrenheit`。log 在 exe 旁邊的 `logs/jonsbo-monitor.log`。其他見[建置說明](docs/build.zh-TW.md)、[執行行為](docs/runtime.zh-TW.md)和[檔案配置](docs/layout.zh-TW.md)。
 
 ## 限制與待辦
 
-- **風扇對應是猜的。** 「CPU 風扇」和「機殼風扇」取的是 Super I/O 回報的前兩個。如果相反，把 `fanRpms[0]` 和 `fanRpms[1]` 對調。
+- **風扇對應是猜的。** 「CPU 風扇」和「機殼風扇」取的是 Super I/O 晶片上前兩個有在轉的風扇，CPU 風扇一停，機殼風扇就會補到它的位置。如果相反，把 `fanRpms[0]` 和 `fanRpms[1]` 對調。
+- **有好幾張 GPU 時**，顯示的是感測器函式庫列出的最後一張。順序是 AMD、NVIDIA、Intel，所以用 Intel CPU 的電腦可能會顯示內顯。
 - **記憶體時脈**顯示的是資料速率（DDR5-6000 顯示 6000），跟工作管理員的標法一樣。
 - **200 ms 重送**可能遠超過實際需要。如果面板會保留上一個畫面，這就是下一個省 CPU 的地方。還沒測。
 
