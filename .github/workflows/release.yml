@@ -142,7 +142,7 @@ jobs:
             folder = { icacls $dir /grant '*S-1-5-32-545:(OI)(CI)M' }
             exe    = { icacls "$dir\JonsboMonitor.exe" /grant '*S-1-5-32-545:M' }
             owner  = { icacls "$dir\JonsboMonitor.exe" /setowner '*S-1-5-19' }
-            gone   = { icacls "$dir\JonsboMonitor.exe" /grant '*S-1-5-21-1-2-3-1001:M' }
+            gone   = { New-LocalUser gone -NoPassword; icacls "$dir\JonsboMonitor.exe" /grant 'gone:M'; Remove-LocalUser gone }
             logs   = { mkdir "$dir\logs" | Out-Null; icacls "$dir\logs" /grant '*S-1-5-32-545:M' }
             parent = { icacls (Split-Path $dir) /grant '*S-1-5-32-545:(D)' }
           }

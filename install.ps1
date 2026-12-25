@@ -62,8 +62,8 @@ function Assert-ProtectedFolder {
         $rights = if ($up.Parent) { $takeOver -bor $delete } else { $takeOver }
         Assert-Protected $up.FullName $rights -IsAbove
     }
-    Get-ChildItem -LiteralPath $PublishDir -Recurse -Force | ForEach-Object {
-        Assert-Protected $_.FullName ($takeOver -bor $delete -bor $write)
+    foreach ($item in Get-ChildItem -LiteralPath $PublishDir -Recurse -Force) {
+        Assert-Protected $item.FullName ($takeOver -bor $delete -bor $write)
     }
 }
 
