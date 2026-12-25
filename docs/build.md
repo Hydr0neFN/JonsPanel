@@ -22,21 +22,24 @@ WMI calls used by the RAM-clock fallback (see
 
 ## Installing
 
-In PowerShell as administrator, from the repo root, after publishing:
+After publishing, open PowerShell as administrator, `cd` to the repo folder
+and run:
 
 ```powershell
 $dir = "C:\Program Files\JonsPanel"
 New-Item -ItemType Directory -Force $dir
 Copy-Item src\JonsboMonitor\bin\Release\net10.0-windows\win-x64\publish\JonsboMonitor.exe, install.ps1, uninstall.ps1 $dir
-powershell -ExecutionPolicy Bypass -File "$dir\install.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install.ps1"
 ```
 
-For a release, unzip it into that folder and run `install.ps1` there.
+To install a downloaded release, see
+[Start at logon](../README.md#start-at-logon) in the README.
 
 The task runs as SYSTEM, so `install.ps1` refuses a folder that a normal
-account can change, for example Downloads or a clone in your profile. Do not
-move an old folder to `C:\Program Files`: it can keep its old rights. To
-update, run `uninstall.ps1`, replace the files and run `install.ps1` again.
+account can change, for example Downloads or a clone in your profile. Copy
+the files to `C:\Program Files` as above. Do not move them: moved files can
+keep their old rights. To update, run `uninstall.ps1`, copy the new files
+and run `install.ps1` again.
 
 CPU temperature, power, clock, voltage and the motherboard fans also need
 [PawnIO](https://pawnio.eu) 2.0 or later (`winget install namazso.PawnIO`).
@@ -57,5 +60,6 @@ means two processes fighting over the same USB device. Pass
 of doing that by hand first.
 
 ```powershell
-.\uninstall.ps1   # removes the JonsboMonitorAlt task and stops the process
+# Removes the JonsboMonitorAlt task and stops the process.
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\JonsPanel\uninstall.ps1"
 ```

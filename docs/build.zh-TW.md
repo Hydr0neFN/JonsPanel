@@ -4,8 +4,7 @@
 
 ## 建置
 
-需要 **.NET 10 SDK**（只有 runtime 不夠），例如用
-`winget install Microsoft.DotNet.SDK.10` 安裝。發佈流程用的是 SDK 10.0.405。
+需要 **.NET 10 SDK**（只裝 runtime 不夠），可以用 `winget install Microsoft.DotNet.SDK.10` 安裝。發佈流程用的是 SDK 10.0.405。
 
 ```powershell
 cd src\JonsboMonitor
@@ -13,43 +12,30 @@ dotnet publish -c Release -r win-x64 --self-contained true
 # Output: src\JonsboMonitor\bin\Release\net10.0-windows\win-x64\publish\JonsboMonitor.exe
 ```
 
-專案目標是 `net10.0-windows`，刻意不用單純的 `net10.0`。這支程式本來就只跑 Windows
-（HID 存取、權限提升 manifest、win-x64 RID），而 `-windows` TFM 會把組件標成
-`SupportedOSPlatform("windows")`，這樣 RAM 時脈後備那段 WMI 呼叫（見
-[已知問題](known-issues.zh-TW.md)）就不用逐一壓警告。
+target framework 刻意設成 `net10.0-windows`，不用單純的 `net10.0`。這支程式本來就只能在 Windows 上跑（HID 存取、權限提升 manifest、win-x64 RID），而 `-windows` TFM 會把組件標成 `SupportedOSPlatform("windows")`。這樣讀不到 RAM 時脈時改用 WMI 的那段程式（見[已知問題](known-issues.zh-TW.md)），就不必一個個壓警告。
 
 ## 安裝
 
-建置完，用系統管理員身分開 PowerShell，在 repo 根目錄執行：
+建置完，用系統管理員身分開 PowerShell，`cd` 到 repo 的資料夾，執行：
 
 ```powershell
 $dir = "C:\Program Files\JonsPanel"
 New-Item -ItemType Directory -Force $dir
 Copy-Item src\JonsboMonitor\bin\Release\net10.0-windows\win-x64\publish\JonsboMonitor.exe, install.ps1, uninstall.ps1 $dir
-powershell -ExecutionPolicy Bypass -File "$dir\install.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install.ps1"
 ```
 
-如果是下載的 release，把 zip 解壓縮到那個資料夾，在裡面執行 `install.ps1` 就好。
+如果是下載的 release，請看 README 的[登入時自動啟動](../README.zh-TW.md#登入時自動啟動)。
 
-排程工作會用 SYSTEM 帳號執行，所以一般帳號改得動的資料夾（例如「下載」，或放在
-個人資料夾裡的 clone），`install.ps1` 一律不裝。也不要把舊資料夾直接搬進
-`C:\Program Files`，它可能還留著原本的權限。要更新版本，先執行 `uninstall.ps1`，
-換掉檔案，再執行一次 `install.ps1`。
+排程工作會用 SYSTEM 帳號執行，所以程式如果放在一般帳號改得動的資料夾（例如「下載」，或個人資料夾裡的 clone），`install.ps1` 會拒絕安裝。請照上面的指令把檔案複製到 `C:\Program Files`。不要用搬的，原本的權限可能會跟著過去。要更新版本，先執行 `uninstall.ps1`，複製新檔案，再執行一次 `install.ps1`。
 
-CPU 溫度、功耗、時脈、電壓和主機板風扇轉速，還需要
-[PawnIO](https://pawnio.eu) 2.0 以上版本（`winget install namazso.PawnIO`）。
-指令碼不會幫你安裝。
+要讀 CPU 溫度、功耗、時脈、電壓和主機板風扇轉速，還得裝 [PawnIO](https://pawnio.eu) 2.0 以上版本（`winget install namazso.PawnIO`）。指令碼不會幫你裝。
 
-這個指令碼會註冊並立刻啟動一個叫 `JonsboMonitorAlt` 的排程工作。登入時啟動
-`JonsboMonitor.exe`，用 SYSTEM 帳號執行（LibreHardwareMonitorLib 要有系統管理員
-權限，才能透過 PawnIO 讀 MSR/SMBus/Super I/O 感測器），而且不開主控台視窗。登出後
-程式會繼續跑，每次登入會重新啟動一次。
+指令碼會註冊排程工作 `JonsboMonitorAlt` 並立刻啟動。這個工作會在登入時用 SYSTEM 帳號啟動 `JonsboMonitor.exe`（LibreHardwareMonitorLib 要有系統管理員權限，才能透過 PawnIO 讀 MSR/SMBus/Super I/O 感測器），不開主控台視窗。登出後程式會繼續跑，每次登入會重新啟動一次。
 
-預設情況下，它不會碰、也不會重新啟用原廠的 `JONSBO_PC_Monitor` 排程工作，那個
-工作維持停用。`install.ps1` 如果發現它還開著，會直接**斷言失敗**（拒絕安裝，
-不只是跳警告），因為兩個一起跑就是兩個程序搶同一個 USB 裝置。要讓指令碼代為
-停用，請加 `-DisableVendorTask`，不然就自己先手動關掉。
+指令碼預設完全不會去動原廠的 `JONSBO_PC_Monitor` 排程工作，那個工作要保持停用。`install.ps1` 如果發現它還開著，會直接**拒絕安裝**（不只是跳警告），因為兩個程式同時跑會搶同一個 USB 裝置。可以自己先手動停用，或加上 `-DisableVendorTask` 讓指令碼幫你停用。
 
 ```powershell
-.\uninstall.ps1   # removes the JonsboMonitorAlt task and stops the process
+# 移除 JonsboMonitorAlt 排程工作，並結束程式
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\JonsPanel\uninstall.ps1"
 ```

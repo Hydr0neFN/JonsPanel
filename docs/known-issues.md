@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-**Hardware test (2026-12-25):** a test build of this version (.NET 10, PawnIO 2.2.0) ran for 60 seconds on the PC in the [README](../README.md#tested-hardware). It found the panel. RAM use matched Windows, and CPU load was in the same range (2 to 6 %). The other hardware results here come from the older build (.NET 8, LibreHardwareMonitorLib 0.9.4).
+**Hardware test (2026-12-25):** an earlier test build (.NET 10, PawnIO 2.2.0) ran for 60 seconds on the PC in the [README](../README.md#tested-hardware). It found the panel. RAM use matched Windows, and CPU load was in the same range (2 to 6 %). The code changed after that test, and this version has not run on a real PC yet. The other hardware results here come from the older build (.NET 8, LibreHardwareMonitorLib 0.9.4).
 
 - **Values in the log:** `clock=` is the fastest core, so it is higher than the
   speed that Windows shows. `vid=` is the board's Vcore, not the CPU's own VID.
@@ -39,9 +39,9 @@
   bug-compatibility reasoning as the Fahrenheit `TempEnd` quirk in
   `FrameBuilder.cs`. If it still reads 0 on a given board, WMI itself
   didn't report a configured clock speed for any installed stick.
-- `JonsboMonitor.exe --dump-sensors` prints every sensor LHM can see
-  (hardware / name / type / value) to stdout and to `sensor-dump.txt` next
-  to the exe, then exits — the tool used to find the real Vcore/RAM-clock
-  sensor names above. Useful any time a field looks wrong on a new board:
+- `JonsboMonitor.exe --dump-sensors` writes every sensor LHM can see
+  (hardware / name / type / value) to `sensor-dump.txt` next to the exe,
+  then exits — the tool used to find the real Vcore/RAM-clock sensor names
+  above. Useful any time a field looks wrong on a new board:
   run it, `grep` for the field you're chasing, and re-point the relevant
   `BestOfSensor(...)` call in `HardwareSensors.cs` at the real sensor name.
