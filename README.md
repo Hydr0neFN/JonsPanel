@@ -28,7 +28,7 @@ The two JonsPanel figures come from the older .NET 8 build. This version has not
 
 ## It is not a screen
 
-I started out assuming a bitmap display driven over the CH340 serial adapter. Both were wrong. The panel is a numeric segment readout on raw **USB HID** (VID `0x5131`, PID `0x2007`), and everything it knows arrives in one small report, sent again every 200 ms. There is no handshake and no checksum.
+The first hypothesis was a bitmap display driven over the CH340 serial adapter. Both parts were ruled out. The panel is a numeric segment readout on raw **USB HID** (VID `0x5131`, PID `0x2007`), and everything it knows arrives in one small report, sent again every 200 ms. There is no handshake and no checksum.
 
 ![Byte map of the 64-byte HID report: header, CPU, GPU, fan, clock, RAM and display setting fields, then zero padding](docs/img/frame.png)
 
@@ -114,10 +114,10 @@ Options: `--interval-ms=N` (resend, default 200), `--sensor-ms=N` (sensor refres
 
 ## Limits and open items
 
-- **Fans are guessed.** "CPU fan" and "case fan" are the first two spinning fans of the Super I/O chip. If the CPU fan stops, the case fan takes its place. If they are swapped, swap `fanRpms[0]` and `fanRpms[1]`.
+- **Fan mapping is unverified.** "CPU fan" and "case fan" are the first two spinning fans of the Super I/O chip. If the CPU fan stops, the case fan takes its place. If they are swapped, swap `fanRpms[0]` and `fanRpms[1]`.
 - **More than one GPU:** the last one in the list of the sensor library is shown. The order is AMD, NVIDIA, Intel, so on an Intel CPU this can be the integrated GPU.
 - **RAM clock** is shown as the data rate (6000 for DDR5-6000), the way Task Manager labels it.
-- **The 200 ms resend** may be far more often than needed. If the panel holds the last frame, that is the next CPU saving. Not tested.
+- **The 200 ms resend** has to continue: the panel does not hold the last frame and goes dark when the program stops. Whether a slower resend also works is not tested.
 
 Details: [known issues](docs/known-issues.md).
 
