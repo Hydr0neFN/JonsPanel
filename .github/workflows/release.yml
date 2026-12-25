@@ -175,6 +175,8 @@ jobs:
           $cases = [ordered]@{
             folder   = { $bad = $dir; icacls $bad /grant '*S-1-5-32-545:M' }
             rights   = { $bad = $dir; icacls $bad /grant '*S-1-5-32-545:(WDAC)' }
+            takeown  = { $bad = $dir; icacls $bad /grant '*S-1-5-32-545:(WO)' }
+            generic  = { $bad = $dir; icacls $bad /grant '*S-1-5-32-545:(OI)(CI)(IO)(GA)' }
             exe      = { $bad = $exe; icacls $bad /grant '*S-1-5-32-545:M' }
             owner    = { $bad = $exe; icacls $bad /setowner '*S-1-5-19' }
             gone     = { $bad = $exe; New-LocalUser gone -NoPassword; icacls $bad /grant 'gone:M'; Remove-LocalUser gone }

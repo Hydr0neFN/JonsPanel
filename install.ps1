@@ -140,8 +140,7 @@ $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
     -RestartCount 3 `
     -RestartInterval (New-TimeSpan -Minutes 1) `
-    -ExecutionTimeLimit ([TimeSpan]::Zero) `
-    -Hidden
+    -ExecutionTimeLimit ([TimeSpan]::Zero)
 # 3 = StopExisting (the cmdlet has no name for it): each logon starts the
 # program again. A SYSTEM process survives a sign-out, and a GPU library can
 # stop working in it then (AMD documents this for ADLX in a service).
