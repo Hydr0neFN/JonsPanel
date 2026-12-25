@@ -67,9 +67,17 @@ jobs:
           Expand-Archive "dist/JonsPanel-$env:VERSION-win-x64.zip" smoke
           $exe = Get-Item smoke/JonsboMonitor.exe
           if ($exe.VersionInfo.FileVersion -ne "$env:VERSION.0") { throw "File version is $($exe.VersionInfo.FileVersion)" }
-          # The sensor library loads nvapi64.dll by its bare name. It must not come from the PATH.
+          # The sensor library loads nvapi64.dll by its bare name and frees it at once. A file of that
+          # name in the PATH must not run. This one makes C:\planted.txt when it runs.
           New-Item -ItemType Directory planted | Out-Null
-          Copy-Item "$env:SystemRoot\System32\version.dll" planted/nvapi64.dll
+          '#include <windows.h>
+          BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
+            if (reason == DLL_PROCESS_ATTACH) CloseHandle(CreateFileA("C:\\planted.txt", GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0));
+            return TRUE;
+          }' | Set-Content planted/nvapi64.c
+          gcc -shared -o planted/nvapi64.dll planted/nvapi64.c
+          [Runtime.InteropServices.NativeLibrary]::Load("$pwd\planted\nvapi64.dll") | Out-Null
+          Remove-Item C:\planted.txt
           $env:PATH = "$pwd\planted;$env:PATH"
           $process = Start-Process $exe.FullName -PassThru
           $log = 'smoke/logs/jonsbo-monitor.log'
@@ -79,11 +87,9 @@ jobs:
             Start-Sleep -Seconds 1
           }
           $exited = $process.HasExited
-          $planted = if (-not $exited) { $process.Modules.FileName -like '*\planted\*' }
           if (-not $exited) { Stop-Process -Id $process.Id -Force }
           Get-Content $log
           if ($exited) { throw "The program exited with code $($process.ExitCode)" }
-          if ($planted) { throw "Loaded from the PATH: $planted" }
           if (-not (Select-String -Quiet -SimpleMatch "JonsboMonitor $env:VERSION starting." $log)) { throw 'No version line in the log' }
           if (-not (Select-String -Quiet -SimpleMatch 'PawnIO: not installed' $log)) { throw 'No PawnIO line in the log' }
           if (-not (Select-String -Quiet -SimpleMatch 'Panel not found' $log)) { throw 'The program did not reach the device loop' }
@@ -94,6 +100,7 @@ jobs:
           $want = "JonsboMonitor $env:VERSION", 'PawnIO: not installed', 'Elevated: yes'
           if (($head -join '|') -ne ($want -join '|')) { throw "Unexpected self-check lines: $head" }
           if (Test-Path "$env:TEMP\.net\JonsboMonitor") { throw 'The exe unpacks files to TEMP' }
+          if (Test-Path C:\planted.txt) { throw 'A DLL from the PATH ran' }
 
       # Windows PowerShell 5.1, as on a user's PC, with the commands and the folder of the README.
       - name: Install, update and remove in C:\Program Files
