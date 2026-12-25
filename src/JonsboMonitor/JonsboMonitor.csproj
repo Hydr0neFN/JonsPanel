@@ -7,27 +7,27 @@
          sensor-dump.txt/bench-result.txt for the diagnostic flags, all
          addressed via AppContext.BaseDirectory rather than cwd, so nothing
          is lost — the Console.WriteLine calls that remain (FileLog's
-         console mirror, the dump-sensors/bench-seconds CLI flags' stdout) simply
-         become no-ops with WinExe and no attached console, which is fine:
-         they still work when run manually from a terminal. -->
+         console mirror, the dump-sensors/bench-seconds CLI flags' stdout)
+         show only when something reads stdout, for example a pipe. -->
     <OutputType>WinExe</OutputType>
-    <!-- net8.0-windows (not plain net8.0): this app is Windows-only anyway
+    <!-- net10.0-windows (not plain net10.0): this app is Windows-only anyway
          (HID device access, elevation manifest, win-x64 RID); the -windows
          TFM tags the assembly SupportedOSPlatform("windows") so the CA1416
          warnings from the WMI RAM-clock fallback resolve cleanly instead of
          needing per-call-site suppression. -->
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>JonsboMonitor</RootNamespace>
     <AssemblyName>JonsboMonitor</AssemblyName>
+    <!-- A release tag overrides this (.github/workflows/release.yml). -->
+    <Version>0.1.0</Version>
 
     <!-- Self-contained single-file publish: no .NET runtime dependency on
          the target machine, one exe to install/uninstall. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <InvariantGlobalization>true</InvariantGlobalization>
 
     <!-- Trimming is intentionally OFF: LibreHardwareMonitorLib uses WMI/
@@ -37,18 +37,25 @@
     <PublishTrimmed>false</PublishTrimmed>
 
     <!-- Requires elevation: LibreHardwareMonitorLib reads MSR/SMBus/Super
-         I/O registers that are only accessible to an administrator. -->
+         I/O registers through the PawnIO driver, which only an administrator
+         can open. -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="HidSharp" Version="2.1.0" />
-    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.4" />
+    <!-- 2.6.4 is the lowest version LibreHardwareMonitorLib 0.9.6 accepts. -->
+    <PackageReference Include="HidSharp" Version="2.6.4" />
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <!-- LibreHardwareMonitorLib brings this in and uses it only on Linux.
+         Its two native files stay out: a single-file exe unpacks native
+         files to %TEMP%\.net, where any program of the user can change
+         what this elevated process then loads. -->
+    <PackageReference Include="Mono.Posix.NETStandard" Version="1.0.0" ExcludeAssets="native" />
     <!-- WMI fallback for RAM clock speed when LHM has no Super I/O sensor
-         for it (see HardwareSensors.GetRamClockFromWmi). Pinned to 9.0.0 to
+         for it (see HardwareSensors.GetRamClockFromWmi). Pinned to 10.0.2 to
          match the version LibreHardwareMonitorLib already pulls in
          transitively — a lower explicit version here triggers NU1605. -->
-    <PackageReference Include="System.Management" Version="9.0.0" />
+    <PackageReference Include="System.Management" Version="10.0.2" />
   </ItemGroup>
 
 </Project>

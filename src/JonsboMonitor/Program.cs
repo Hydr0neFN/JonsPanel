@@ -1,13 +1,21 @@
+using System.Runtime.InteropServices;
 using JonsboMonitor;
+
+// LibreHardwareMonitorLib loads the GPU vendor DLLs by bare name, and this
+// process has administrator rights. Search only the folder of the exe and
+// System32, never the PATH or the current folder.
+SetDefaultDllDirectories(0x1000); // LOAD_LIBRARY_SEARCH_DEFAULT_DIRS
+
+[DllImport("kernel32.dll")]
+static extern bool SetDefaultDllDirectories(uint directoryFlags);
 
 // --- CLI options -------------------------------------------------------
 // --interval-ms N   HID resend cadence. Vendor default is 200ms (5x/s).
-//                    Once you've confirmed via the Python prototype whether
-//                    the panel latches the last frame or blanks/reverts
-//                    without a resend, this can likely be raised to 1000ms
-//                    (matching the sensor refresh rate) or higher, cutting
-//                    CPU further. Kept at the vendor's 200ms by default so
-//                    behaviour matches the original out of the box.
+//                    The resend has to continue: the panel does not hold the
+//                    last frame and goes dark when the program stops. Whether
+//                    a longer interval also works is not tested. Kept at the
+//                    vendor's 200ms by default so behaviour matches the
+//                    original out of the box.
 // --sensor-ms N      Sensor refresh cadence. Vendor default is 1000ms, but
 //                    the LHM tree read (not the HID write) is what's
 //                    expensive here — nobody perceives the temp/RPM readout
@@ -21,8 +29,9 @@ using JonsboMonitor;
 //                    Task Manager. Separate from --sensor-ms so this can
 //                    stay coarse (default 30s) without spamming the log at
 //                    the panel's own refresh rate. 0 disables it.
-// --dump-sensors     Print every LHM sensor (hardware/name/type/value) once
-//                    and exit — for identifying a board's exact sensor
+// --dump-sensors     Self-check: print the program version, the PawnIO state
+//                    and whether the process is elevated, then every LHM
+//                    sensor (hardware/name/type/value) once, and exit — for identifying a board's exact sensor
 //                    names (e.g. which one is real Vcore/VID) instead of
 //                    guessing at name-matching substrings.
 // --bench-seconds=N  Loop HardwareSensors.Read() at the --sensor-ms cadence
@@ -46,6 +55,7 @@ int logSensorMs = 30000;
 int benchSeconds = 0;
 bool dumpSensors = false;
 bool allowMultiple = false;
+string version = typeof(FrameBuilder).Assembly.GetName().Version?.ToString(3) ?? "unknown";
 foreach (var arg in args)
 {
     if (arg.StartsWith("--interval-ms=")) intervalMs = int.Parse(arg["--interval-ms=".Length..]);
@@ -60,7 +70,13 @@ foreach (var arg in args)
 if (dumpSensors)
 {
     using var dumpSensorsSet = new HardwareSensors();
-    var lines = dumpSensorsSet.DumpSensors().ToList();
+    var lines = new List<string>
+    {
+        $"JonsboMonitor {version}",
+        HardwareSensors.PawnIoStatus,
+        $"Elevated: {(Environment.IsPrivilegedProcess ? "yes" : "no")}",
+    };
+    lines.AddRange(dumpSensorsSet.DumpSensors());
     foreach (var line in lines) Console.WriteLine(line);
     // Elevation (required for sensor access) launches via a UAC prompt that
     // doesn't inherit the parent's stdout, so also write to a fixed file
@@ -100,19 +116,33 @@ if (benchSeconds > 0)
 Mutex? singleInstanceMutex = null;
 if (!allowMultiple)
 {
-    singleInstanceMutex = new Mutex(initiallyOwned: true, name: @"Global\JonsboMonitorAlt", createdNew: out bool createdNew);
-    if (!createdNew)
+    bool owned;
+    try
+    {
+        singleInstanceMutex = new Mutex(initiallyOwned: false, name: @"Global\JonsboMonitorAlt");
+        // At each logon Task Scheduler starts the new instance first and ends
+        // the old process about a second later, so wait for the old one.
+        owned = singleInstanceMutex.WaitOne(TimeSpan.FromSeconds(10));
+    }
+    catch (AbandonedMutexException) { owned = true; } // the old process was ended
+    catch (UnauthorizedAccessException) { owned = false; } // held by the task, which runs as SYSTEM
+    if (!owned)
     {
         FileLog.Write("Another instance is already running (Global\\JonsboMonitorAlt mutex held). Exiting.");
         return 2;
     }
 }
 
-FileLog.Write($"JonsboMonitor starting. interval={intervalMs}ms sensor={sensorMs}ms fahrenheit={FrameBuilder.UseFahrenheit}");
+FileLog.Write($"JonsboMonitor {version} starting. interval={intervalMs}ms sensor={sensorMs}ms fahrenheit={FrameBuilder.UseFahrenheit}");
 
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 AppDomain.CurrentDomain.ProcessExit += (_, _) => cts.Cancel();
+
+FileLog.Write(HardwareSensors.PawnIoInstalled
+    ? HardwareSensors.PawnIoStatus
+    : $"{HardwareSensors.PawnIoStatus}. Shown as 0: CPU temperature, CPU power, CPU clock, CPU voltage, CPU fan, case fan. " +
+      "To install it, run 'winget install namazso.PawnIO' or get it from https://pawnio.eu, then sign out and in again.");
 
 using var sensors = new HardwareSensors();
 using var device = new JonsboHidDevice();
@@ -181,9 +211,8 @@ while (!cts.IsCancellationRequested)
 }
 
 FileLog.Write("JonsboMonitor stopping.");
-if (singleInstanceMutex is not null)
-{
-    singleInstanceMutex.ReleaseMutex();
-    singleInstanceMutex.Dispose();
-}
+// Without a reference up to here the garbage collector could close the mutex
+// while the loop runs. No ReleaseMutex: after an await this can be another
+// thread than the owner, and the end of the process releases it anyway.
+GC.KeepAlive(singleInstanceMutex);
 return 0;

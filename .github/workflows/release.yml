@@ -1,0 +1,240 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.405
+
+      # THIRD-PARTY-NOTICES.md names the runtime version of this SDK. Change both together.
+      - name: Select the SDK
+        run: |
+          '{ "sdk": { "version": "10.0.405", "rollForward": "disable" } }' | Set-Content global.json
+          dotnet --version
+
+      - name: Version
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') { throw "Tag $env:GITHUB_REF_NAME is not vX.Y.Z" }
+            $version = $env:GITHUB_REF_NAME.Substring(1)
+          } else {
+            $version = ([xml](Get-Content src/JonsboMonitor/JonsboMonitor.csproj)).Project.PropertyGroup.Version
+          }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Publish
+        working-directory: src/JonsboMonitor
+        run: dotnet publish -c Release -r win-x64 --self-contained true "-p:Version=$env:VERSION"
+
+      - name: List packages
+        run: dotnet list src/JonsboMonitor/JonsboMonitor.csproj package --include-transitive
+
+      - name: Package
+        run: |
+          $publish = 'src/JonsboMonitor/bin/Release/net10.0-windows/win-x64/publish'
+          $extra = Get-ChildItem -Recurse -File $publish | Where-Object { $_.Name -ne 'JonsboMonitor.exe' -and $_.Extension -ne '.pdb' }
+          if ($extra) { throw "The zip would miss these published files: $($extra.Name)" }
+          New-Item -ItemType Directory stage, dist | Out-Null
+          Copy-Item "$publish/JonsboMonitor.exe", LICENSE, NOTICE, THIRD-PARTY-NOTICES.md, README.md, install.ps1, uninstall.ps1 stage
+          $zip = "JonsPanel-$env:VERSION-win-x64.zip"
+          Compress-Archive stage/* "dist/$zip"
+          $hash = (Get-FileHash "dist/$zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip`n" | Set-Content -NoNewline -Encoding ascii dist/SHA256SUMS.txt
+
+      # The runner has no panel and no PawnIO: this proves that the zipped exe starts without the
+      # driver, says so, and reaches the device loop.
+      - name: Start the zipped program
+        run: |
+          Expand-Archive "dist/JonsPanel-$env:VERSION-win-x64.zip" smoke
+          $exe = Get-Item smoke/JonsboMonitor.exe
+          if ($exe.VersionInfo.FileVersion -ne "$env:VERSION.0") { throw "File version is $($exe.VersionInfo.FileVersion)" }
+          # The sensor library loads nvapi64.dll by its bare name and frees it at once. A file of that
+          # name in the PATH must not run. This one makes C:\planted.txt when it runs.
+          New-Item -ItemType Directory planted | Out-Null
+          '#include <windows.h>
+          BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID reserved) {
+            if (reason == DLL_PROCESS_ATTACH) CloseHandle(CreateFileA("C:\\planted.txt", GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0));
+            return TRUE;
+          }' | Set-Content planted/nvapi64.c
+          gcc -shared -o planted/nvapi64.dll planted/nvapi64.c
+          [Runtime.InteropServices.NativeLibrary]::Load("$pwd\planted\nvapi64.dll") | Out-Null
+          Remove-Item C:\planted.txt
+          $env:PATH = "$pwd\planted;$env:PATH"
+          $process = Start-Process $exe.FullName -PassThru
+          $log = 'smoke/logs/jonsbo-monitor.log'
+          foreach ($i in 1..60) {
+            if ((Test-Path $log) -and (Select-String -Quiet -SimpleMatch 'Panel not found' $log)) { break }
+            if ($process.HasExited) { break }
+            Start-Sleep -Seconds 1
+          }
+          $exited = $process.HasExited
+          if (-not $exited) { Stop-Process -Id $process.Id -Force }
+          Get-Content $log
+          if ($exited) { throw "The program exited with code $($process.ExitCode)" }
+          if (-not (Select-String -Quiet -SimpleMatch "JonsboMonitor $env:VERSION starting." $log)) { throw 'No version line in the log' }
+          if (-not (Select-String -Quiet -SimpleMatch 'PawnIO: not installed' $log)) { throw 'No PawnIO line in the log' }
+          if (-not (Select-String -Quiet -SimpleMatch 'Panel not found' $log)) { throw 'The program did not reach the device loop' }
+
+          Start-Process $exe.FullName -ArgumentList '--dump-sensors' -Wait
+          $head = @(Get-Content smoke/sensor-dump.txt -TotalCount 3)
+          Get-Content smoke/sensor-dump.txt
+          $want = "JonsboMonitor $env:VERSION", 'PawnIO: not installed', 'Elevated: yes'
+          if (($head -join '|') -ne ($want -join '|')) { throw "Unexpected self-check lines: $head" }
+          if (Test-Path "$env:TEMP\.net\JonsboMonitor") { throw 'The exe unpacks files to TEMP' }
+          if (Test-Path C:\planted.txt) { throw 'A DLL from the PATH ran' }
+
+      # Windows PowerShell 5.1, as on a user's PC, with the commands and the folder of the README.
+      - name: Install, update and remove in C:\Program Files
+        shell: powershell
+        run: |
+          function Invoke-Script($file) {
+            powershell -NoProfile -ExecutionPolicy Bypass -File $file
+            if ($LASTEXITCODE -ne 0) { throw "$file failed" }
+          }
+          function Assert-Removed {
+            if (Get-ScheduledTask -TaskName JonsboMonitorAlt -ErrorAction SilentlyContinue) { throw 'The task is still there' }
+            if (Get-Process JonsboMonitor -ErrorAction SilentlyContinue) { throw 'The program still runs' }
+          }
+          # Must not start in place of the exe because of the space in the path.
+          Copy-Item "$env:SystemRoot\System32\where.exe" C:\Program.exe
+          $zip = "dist\JonsPanel-$env:VERSION-win-x64.zip"
+          $dir = 'C:\Program Files\JonsPanel'
+          $log = "$dir\logs\jonsbo-monitor.log"
+          # Restricted is the default policy on a PC.
+          powershell -NoProfile -ExecutionPolicy Restricted -Command "Expand-Archive '$zip' '$dir'"
+          if ($LASTEXITCODE -ne 0) { throw 'Expand-Archive failed' }
+          Invoke-Script "$dir\install.ps1"
+          $action = (Get-ScheduledTask -TaskName JonsboMonitorAlt).Actions[0]
+          if ($action.Execute -ne "$dir\JonsboMonitor.exe") { throw "The task runs $($action.Execute)" }
+          $first = Get-Process JonsboMonitor -IncludeUserName
+          if ($first.UserName -ne 'NT AUTHORITY\SYSTEM') { throw "The task runs as $($first.UserName)" }
+          foreach ($i in 1..60) {
+            if ((Test-Path $log) -and (Select-String -Quiet -SimpleMatch 'Panel not found' $log)) { break }
+            Start-Sleep -Seconds 1
+          }
+          Get-Content $log
+          if (-not (Select-String -Quiet -SimpleMatch 'Panel not found' $log)) { throw 'The task did not reach the device loop' }
+
+          # The second install comes from another folder, with [ ] and zh-TW characters in its name.
+          $new = "C:\Program Files\case [1] $([char]0x87A2)$([char]0x5E55)"
+          New-Item -ItemType Directory $new | Out-Null
+          Copy-Item "$dir\JonsboMonitor.exe", "$dir\install.ps1", "$dir\uninstall.ps1" $new
+          Invoke-Script "$new\install.ps1"
+          $second = @(Get-Process JonsboMonitor)
+          if ($second.Count -ne 1 -or $second[0].Path -ne "$new\JonsboMonitor.exe") { throw 'The second install did not replace the process' }
+          Start-ScheduledTask -TaskName JonsboMonitorAlt
+          Start-Sleep -Seconds 3
+          $third = @(Get-Process JonsboMonitor)
+          if ($third.Count -ne 1 -or $third[0].Id -eq $second[0].Id) { throw 'A new logon would not restart the program' }
+          # The program writes "starting." only when it owns the mutex.
+          foreach ($i in 1..15) {
+            $starts = @(Select-String -SimpleMatch ' starting.' -LiteralPath "$new\logs\jonsbo-monitor.log").Count
+            if ($starts -ge 2) { break }
+            Start-Sleep -Seconds 1
+          }
+          if ($starts -ne 2) { throw "The program started $starts times, not 2" }
+          # A copy that the user starts by hand must give up: only one may write to the panel.
+          & "$dir\JonsboMonitor.exe" | Out-Null
+          if ($LASTEXITCODE -ne 2) { throw "A second copy ended with code $LASTEXITCODE" }
+          if (@(Get-Process JonsboMonitor).Id -ne $third[0].Id) { throw 'The second copy replaced the first' }
+          Invoke-Script "$new\uninstall.ps1"
+          Assert-Removed
+
+          # An update goes over the old files. The first run left a log there that SYSTEM made.
+          Expand-Archive -Force $zip $dir
+          Invoke-Script "$dir\install.ps1"
+          if (-not (Get-Process JonsboMonitor -ErrorAction SilentlyContinue)) { throw 'The program does not run after the update' }
+          Invoke-Script "$dir\uninstall.ps1"
+          Assert-Removed
+          Remove-Item C:\Program.exe
+
+      # The task runs as SYSTEM: one case for each way in which a normal account could change the exe.
+      - name: Refuse a folder that a normal account can change
+        shell: powershell
+        run: |
+          # $bad is the path that install.ps1 must name. S-1-5-32-545 is Users.
+          $cases = [ordered]@{
+            folder   = { $bad = $dir; icacls $bad /grant '*S-1-5-32-545:M' }
+            rights   = { $bad = $dir; icacls $bad /grant '*S-1-5-32-545:(WDAC)' }
+            takeown  = { $bad = $dir; icacls $bad /grant '*S-1-5-32-545:(WO)' }
+            generic  = { $bad = $dir; icacls $bad /grant '*S-1-5-32-545:(OI)(CI)(IO)(GA)' }
+            exe      = { $bad = $exe; icacls $bad /grant '*S-1-5-32-545:M' }
+            owner    = { $bad = $exe; icacls $bad /setowner '*S-1-5-19' }
+            gone     = { $bad = $exe; New-LocalUser gone -NoPassword; icacls $bad /grant 'gone:M'; Remove-LocalUser gone }
+            logs     = { $bad = "$dir\logs"; mkdir $bad | Out-Null; icacls $bad /grant '*S-1-5-32-545:M' }
+            parent   = { $bad = $above; icacls $bad /grant '*S-1-5-32-545:(D)' }
+            children = { $bad = $above; icacls $bad /grant '*S-1-5-32-545:(DC)' }
+            link     = { $bad = $dir; Rename-Item $dir real; cmd /c mklink /J $dir "$above\real" }
+          }
+          foreach ($case in $cases.Keys) {
+            $above = "C:\Program Files\case-$case"
+            $dir = "$above\JonsPanel"
+            $exe = "$dir\JonsboMonitor.exe"
+            New-Item -ItemType Directory $dir | Out-Null
+            Copy-Item install.ps1 $dir
+            New-Item $exe | Out-Null
+            . $cases[$case]
+            if ($LASTEXITCODE -ne 0) { throw "Setup failed: $case" }
+            $out = cmd /c "powershell -NoProfile -ExecutionPolicy Bypass -File ""$dir\install.ps1"" 2>&1" | Out-String
+            # Windows PowerShell breaks long error lines: compare without white space.
+            $want = "Refusing to install: '$bad'" -replace '\s'
+            if ($LASTEXITCODE -eq 0 -or -not ($out -replace '\s').Contains($want)) { throw "Not refused: $case. $out" }
+            "$case refused: $out"
+          }
+          if (Get-ScheduledTask -TaskName JonsboMonitorAlt -ErrorAction SilentlyContinue) { throw 'A refused install made a task' }
+          exit 0
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: JonsPanel-win-x64
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: JonsPanel-win-x64
+          path: dist
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/SHA256SUMS.txt --draft --verify-tag \
+            --title "JonsPanel ${GITHUB_REF_NAME#v}" --notes-file "docs/release-notes/$GITHUB_REF_NAME.md"

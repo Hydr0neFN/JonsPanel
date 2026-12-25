@@ -2,6 +2,9 @@
 
 [Back to README](../README.md)
 
+All numbers here are from the older build (.NET 8, LibreHardwareMonitorLib
+0.9.4). The current build has not been measured.
+
 **Original (JONSBO PC Monitor, Electron):** measured, not estimated —
 3,966s of CPU time accumulated over 34.4h of uptime = **3.20% of one core**
 continuously, spread across the Electron main process, 4 child processes,
@@ -44,8 +47,8 @@ well.
   the <30MB target; total WS includes the self-contained .NET runtime's
   own shared pages, which a single-file self-contained publish can't
   shrink below a certain floor regardless of app-level trimming.
-  Framework-dependent publish (relying on the machine's installed .NET
-  8.0.29 runtime instead of bundling it) has been built and is a real
+  For the older .NET 8 build, a framework-dependent publish (relying on the
+  installed 8.0.29 runtime instead of bundling it) was built. It is an
   option to shrink total WS further if that number matters more than
   install-simplicity; not yet swapped in for a live comparison.
 - **Original (JONSBO PC Monitor, Electron), for reference:** 3.20% of one

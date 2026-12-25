@@ -1,4 +1,5 @@
 using LibreHardwareMonitor.Hardware;
+using LibreHardwareMonitor.PawnIo;
 using System.Management;
 
 namespace JonsboMonitor;
@@ -55,6 +56,14 @@ public sealed class HardwareSensors : IDisposable
     // so cache the result instead of re-querying WMI on every poll where
     // the LHM sensor comes back 0. Null = "not looked up yet", not "0".
     private double? _cachedWmiRamClock;
+
+    /// <summary>LHM reads CPU registers and the Super I/O chip through the PawnIO
+    /// driver, which the user installs separately. LHM looks this up once per
+    /// process, so an install needs a restart of this program.</summary>
+    public static bool PawnIoInstalled => PawnIo.IsInstalled;
+
+    public static string PawnIoStatus =>
+        PawnIo.IsInstalled ? $"PawnIO: installed {PawnIo.Version}" : "PawnIO: not installed";
 
     public HardwareSensors()
     {
@@ -196,6 +205,8 @@ public sealed class HardwareSensors : IDisposable
                     _cpuUtilSensor = BestOfSensor(hw, SensorType.Load, "cpu total");
                     _cpuPowerSensor = BestOfSensor(hw, SensorType.Power, "cpu package", "package");
                     _cpuClockSensors = MatchingSensors(hw, SensorType.Clock, "core");
+                    // LHM 0.9.6 adds "Core #N (Effective)" sensors; those are not the core clock.
+                    _cpuClockSensors.RemoveAll(s => s.Name.Contains("effective", StringComparison.OrdinalIgnoreCase));
                     // Fallback only — see the Motherboard/Super I/O "Vcore"
                     // sensor below, which is what actually gets used when
                     // present. On this board (verified via --dump-sensors)
@@ -224,7 +235,9 @@ public sealed class HardwareSensors : IDisposable
                     _gpuClockSensor = BestOfSensor(hw, SensorType.Clock, "gpu core", "core");
                     break;
 
-                case HardwareType.Memory:
+                // LHM 0.9.6 also lists virtual memory and each DIMM as Memory
+                // hardware. "/ram" is the physical total, the only one shown.
+                case HardwareType.Memory when hw.Identifier.ToString() == "/ram":
                     _hardwareToUpdate.Add(hw);
                     _ramUsedSensor = BestOfSensor(hw, SensorType.Load, "memory");
                     _ramUsedDataSensor = BestOfSensor(hw, SensorType.Data, "memory used");
@@ -253,6 +266,14 @@ public sealed class HardwareSensors : IDisposable
                     }
                     break;
             }
+        }
+
+        // Without PawnIO LHM still lists these CPU sensors, with values made
+        // from zeroed registers (VID reads 1.55 V). Treat them as missing.
+        if (!PawnIoInstalled)
+        {
+            _cpuTempSensor = _cpuPowerSensor = _cpuVidFallbackSensor = null;
+            _cpuClockSensors.Clear();
         }
     }
 

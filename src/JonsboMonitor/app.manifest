@@ -6,8 +6,8 @@
         <!--
           LibreHardwareMonitorLib needs administrator rights to read
           hardware sensors (MSR / SMBus / Super I/O access on Windows).
-          The scheduled task created by install.ps1 runs with
-          -RunLevel Highest to satisfy this.
+          The scheduled task created by install.ps1 runs as SYSTEM,
+          which satisfies this.
         -->
         <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
       </requestedPrivileges>
