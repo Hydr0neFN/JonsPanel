@@ -26,4 +26,4 @@ Get-Process -Name "JonsboMonitor" -ErrorAction SilentlyContinue | ForEach-Object
     Stop-Process -Id $_.Id -Force
 }
 
-Write-Host "Done. The panel will stay on its last frame (no active updates) until you re-run install.ps1 or re-enable the original JONSBO_PC_Monitor task yourself."
+Write-Host "Done. The panel stays dark until you run install.ps1 again or enable the original JONSBO_PC_Monitor task yourself."

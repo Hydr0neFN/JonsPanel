@@ -11,12 +11,11 @@ static extern bool SetDefaultDllDirectories(uint directoryFlags);
 
 // --- CLI options -------------------------------------------------------
 // --interval-ms N   HID resend cadence. Vendor default is 200ms (5x/s).
-//                    Once you've confirmed via the Python prototype whether
-//                    the panel latches the last frame or blanks/reverts
-//                    without a resend, this can likely be raised to 1000ms
-//                    (matching the sensor refresh rate) or higher, cutting
-//                    CPU further. Kept at the vendor's 200ms by default so
-//                    behaviour matches the original out of the box.
+//                    The resend has to continue: the panel does not hold the
+//                    last frame and goes dark when the program stops. Whether
+//                    a longer interval also works is not tested. Kept at the
+//                    vendor's 200ms by default so behaviour matches the
+//                    original out of the box.
 // --sensor-ms N      Sensor refresh cadence. Vendor default is 1000ms, but
 //                    the LHM tree read (not the HID write) is what's
 //                    expensive here — nobody perceives the temp/RPM readout
