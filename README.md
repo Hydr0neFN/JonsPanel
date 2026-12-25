@@ -40,7 +40,7 @@ Checking fields against Windows performance counters and a sensor dump did find 
 
 **Hardware test (2026-12-25):** an earlier test build (.NET 10, PawnIO 2.2.0) ran for 60 seconds on this PC. It found the panel. RAM use matched Windows, and CPU load was in the same range (2 to 6 %). The code changed after that test, and this version has not run on a real PC yet. The other hardware results here come from the older build (.NET 8, LibreHardwareMonitorLib 0.9.4).
 
-Verified end to end on exactly this:
+The older build was verified end to end on exactly this:
 
 - **Panel:** JONSBO case display, USB HID VID `0x5131` / PID `0x2007`
 - **Motherboard:** ASUS TUF GAMING B650M-E WIFI
@@ -69,7 +69,7 @@ gh attestation verify .\JonsPanel-0.1.0-win-x64.zip --repo Hydr0neFN/JonsPanel
 - The program is not code signed. Windows SmartScreen can show a warning.
 - It needs administrator rights, because the sensor library reads CPU and motherboard registers.
 - The program has no window. Read `logs\jonsbo-monitor.log` next to the exe.
-- To check your setup, run `.\JonsboMonitor.exe --dump-sensors`, wait a few seconds and open `sensor-dump.txt` next to the exe. The first lines show the program version, the PawnIO state and whether it runs as administrator.
+- To check your setup after the install, run `& "C:\Program Files\JonsPanel\JonsboMonitor.exe" --dump-sensors`, wait a few seconds and open `sensor-dump.txt` next to the exe. The first lines show the program version, the PawnIO state and whether it runs as administrator.
 - Tested: an earlier test build for 60 seconds, and the older build for longer, on the hardware under [Tested hardware](#tested-hardware). GitHub Actions also builds the zip, starts the exe on a Windows runner with no panel and no PawnIO, and installs and removes the task.
 - Not tested: this version on a real PC, the scheduled task (SYSTEM account) on a real PC, and any other hardware or Windows version.
 - The zip has a copy of this README. Its links and pictures work only on [the GitHub page](https://github.com/Hydr0neFN/JonsPanel).
@@ -130,7 +130,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install.ps1"    # remo
 
 `install.ps1` creates and starts a scheduled task, `JonsboMonitorAlt`, that runs the exe as SYSTEM at logon (the sensor library needs administrator rights, and PawnIO for some values). It refuses a folder that a normal account can change. It also refuses to install while the vendor's `JONSBO_PC_Monitor` task is enabled, since both would fight over the device; `-DisableVendorTask` disables it for you.
 
-Options of the exe: `--interval-ms=N` (resend, default 200), `--sensor-ms=N` (sensor refresh, default 2000; fan speeds and CPU voltage always every 5000), `--fahrenheit`. The task starts the exe without options. To add one, open Task Scheduler, edit the action of `JonsboMonitorAlt` and write it under "Add arguments". The next `install.ps1` removes it again.
+Options of the exe: `--interval-ms=N` (resend, default 200), `--sensor-ms=N` (sensor refresh, default 2000; fan speeds and CPU voltage at most once every 5000), `--fahrenheit`. The task starts the exe without options. To add one, open Task Scheduler, edit the action of `JonsboMonitorAlt` and write it under "Add arguments". It works from the next logon. The next `install.ps1` removes it again.
 
 The log is `logs/jonsbo-monitor.log` next to the exe. More in [build notes](docs/build.md), [runtime behaviour](docs/runtime.md) and [file layout](docs/layout.md).
 

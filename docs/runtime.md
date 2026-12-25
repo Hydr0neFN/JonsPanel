@@ -11,10 +11,9 @@
   installing PawnIO, sign out and in again: the program looks for it only
   when it starts.
 - Sensor values refresh every 2000ms by default (the vendor app polls every
-  1000ms), but fan speeds and the board's Vcore only every 5000ms; the HID
-  frame is resent every 200ms by default (this one
-  matches the vendor app — `getSendIntervalTime()` returns a constant
-  `200` in `device_hid.js`).
+  1000ms), but fan speeds and the board's Vcore at most once every 5000ms; the
+  HID frame is resent every 200ms by default (this one matches the vendor app —
+  `getSendIntervalTime()` returns a constant `200` in `device_hid.js`).
 - `--interval-ms=N` / `--sensor-ms=N` / `--fahrenheit` CLI flags override
   the defaults. The scheduled task starts the exe without them; the
   [README](../README.md#build-and-install) says how to add one. **The resend has to continue:** the panel does not hold the
