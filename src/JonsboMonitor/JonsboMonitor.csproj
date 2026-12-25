@@ -29,7 +29,6 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <InvariantGlobalization>true</InvariantGlobalization>
 
     <!-- Trimming is intentionally OFF: LibreHardwareMonitorLib uses WMI/
@@ -48,6 +47,11 @@
     <!-- 2.6.4 is the lowest version LibreHardwareMonitorLib 0.9.6 accepts. -->
     <PackageReference Include="HidSharp" Version="2.6.4" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <!-- LibreHardwareMonitorLib brings this in and uses it only on Linux.
+         Its two native files stay out: a single-file exe unpacks native
+         files to %TEMP%\.net, where any program of the user can change
+         what this elevated process then loads. -->
+    <PackageReference Include="Mono.Posix.NETStandard" Version="1.0.0" ExcludeAssets="native" />
     <!-- WMI fallback for RAM clock speed when LHM has no Super I/O sensor
          for it (see HardwareSensors.GetRamClockFromWmi). Pinned to 10.0.2 to
          match the version LibreHardwareMonitorLib already pulls in

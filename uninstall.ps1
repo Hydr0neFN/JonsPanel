@@ -7,6 +7,7 @@
   never the vendor's "JONSBO_PC_Monitor" task, which this project does not
   manage and leaves exactly as found (disabled).
 #>
+#Requires -RunAsAdministrator
 $ErrorActionPreference = "Stop"
 
 $taskName = "JonsboMonitorAlt"

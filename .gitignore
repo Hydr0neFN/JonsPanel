@@ -13,9 +13,6 @@ obj/
 publish/
 publish-*/
 
-# Local NuGet package cache (nuget.config points restore here)
-packages/
-
 # Logs and diagnostic/measurement output — all machine- and run-specific
 *.log
 logs/

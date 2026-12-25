@@ -1,4 +1,13 @@
+using System.Runtime.InteropServices;
 using JonsboMonitor;
+
+// LibreHardwareMonitorLib loads the GPU vendor DLLs by bare name, and this
+// process has administrator rights. Search only the folder of the exe and
+// System32, never the PATH or the current folder.
+SetDefaultDllDirectories(0x1000); // LOAD_LIBRARY_SEARCH_DEFAULT_DIRS
+
+[DllImport("kernel32.dll")]
+static extern bool SetDefaultDllDirectories(uint directoryFlags);
 
 // --- CLI options -------------------------------------------------------
 // --interval-ms N   HID resend cadence. Vendor default is 200ms (5x/s).
