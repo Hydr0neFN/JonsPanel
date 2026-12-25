@@ -74,6 +74,12 @@ function Assert-Protected([string]$Path, [int]$Rights, [switch]$IsAbove) {
         "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
     $sidType = [System.Security.Principal.SecurityIdentifier]
 
+    # The checks below follow the text of the path. Behind a link is another
+    # folder, and nobody checked the folders above that one.
+    if ((Get-Item -LiteralPath $Path -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+        throw "Refusing to install: '$Path' is a link. Use a real folder, for example C:\Program Files\JonsPanel."
+    }
+
     $acl = Get-Acl -LiteralPath $Path
     $sids = @($acl.GetOwner($sidType))
     foreach ($rule in $acl.GetAccessRules($true, $true, $sidType)) {
@@ -91,7 +97,7 @@ function Assert-Protected([string]$Path, [int]$Rights, [switch]$IsAbove) {
         try { $sid.Translate([System.Security.Principal.NTAccount]).Value } catch { $sid.Value }
     }
     $names = ($names | Select-Object -Unique) -join ", "
-    throw "Refusing to install: '$Path' can be changed by $names. The task runs as SYSTEM, so a program with normal rights could replace the exe and take over the PC. Make a new folder in C:\Program Files, unzip the release into it and run install.ps1 from there. Do not move an old folder there: it can keep its old rights."
+    throw "Refusing to install: '$Path' can be changed by $names. The task runs as SYSTEM, so a program with normal rights could replace the exe and take over the PC. Unzip the release straight into a new folder in C:\Program Files, as the README shows, and run install.ps1 from there. Files that you move there can keep their old rights."
 }
 
 # Assert (not just warn) that the vendor's task stays disabled. Both apps

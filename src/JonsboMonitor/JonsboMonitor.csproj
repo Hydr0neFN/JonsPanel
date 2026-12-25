@@ -7,9 +7,8 @@
          sensor-dump.txt/bench-result.txt for the diagnostic flags, all
          addressed via AppContext.BaseDirectory rather than cwd, so nothing
          is lost — the Console.WriteLine calls that remain (FileLog's
-         console mirror, the dump-sensors/bench-seconds CLI flags' stdout) simply
-         become no-ops with WinExe and no attached console, which is fine:
-         they still work when run manually from a terminal. -->
+         console mirror, the dump-sensors/bench-seconds CLI flags' stdout)
+         show only when something reads stdout, for example a pipe. -->
     <OutputType>WinExe</OutputType>
     <!-- net10.0-windows (not plain net10.0): this app is Windows-only anyway
          (HID device access, elevation manifest, win-x64 RID); the -windows

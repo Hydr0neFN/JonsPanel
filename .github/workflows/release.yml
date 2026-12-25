@@ -67,6 +67,10 @@ jobs:
           Expand-Archive "dist/JonsPanel-$env:VERSION-win-x64.zip" smoke
           $exe = Get-Item smoke/JonsboMonitor.exe
           if ($exe.VersionInfo.FileVersion -ne "$env:VERSION.0") { throw "File version is $($exe.VersionInfo.FileVersion)" }
+          # The sensor library loads nvapi64.dll by its bare name. It must not come from the PATH.
+          New-Item -ItemType Directory planted | Out-Null
+          Copy-Item "$env:SystemRoot\System32\version.dll" planted/nvapi64.dll
+          $env:PATH = "$pwd\planted;$env:PATH"
           $process = Start-Process $exe.FullName -PassThru
           $log = 'smoke/logs/jonsbo-monitor.log'
           foreach ($i in 1..60) {
@@ -75,9 +79,11 @@ jobs:
             Start-Sleep -Seconds 1
           }
           $exited = $process.HasExited
+          $planted = if (-not $exited) { $process.Modules.FileName -like '*\planted\*' }
           if (-not $exited) { Stop-Process -Id $process.Id -Force }
           Get-Content $log
           if ($exited) { throw "The program exited with code $($process.ExitCode)" }
+          if ($planted) { throw "Loaded from the PATH: $planted" }
           if (-not (Select-String -Quiet -SimpleMatch "JonsboMonitor $env:VERSION starting." $log)) { throw 'No version line in the log' }
           if (-not (Select-String -Quiet -SimpleMatch 'PawnIO: not installed' $log)) { throw 'No PawnIO line in the log' }
           if (-not (Select-String -Quiet -SimpleMatch 'Panel not found' $log)) { throw 'The program did not reach the device loop' }
@@ -89,17 +95,27 @@ jobs:
           if (($head -join '|') -ne ($want -join '|')) { throw "Unexpected self-check lines: $head" }
           if (Test-Path "$env:TEMP\.net\JonsboMonitor") { throw 'The exe unpacks files to TEMP' }
 
-      # Windows PowerShell 5.1, as on a user's PC, in the folder that the README names.
-      - name: Install and remove in C:\Program Files
+      # Windows PowerShell 5.1, as on a user's PC, with the commands and the folder of the README.
+      - name: Install, update and remove in C:\Program Files
         shell: powershell
         run: |
+          function Invoke-Script($file) {
+            powershell -NoProfile -ExecutionPolicy Bypass -File $file
+            if ($LASTEXITCODE -ne 0) { throw "$file failed" }
+          }
+          function Assert-Removed {
+            if (Get-ScheduledTask -TaskName JonsboMonitorAlt -ErrorAction SilentlyContinue) { throw 'The task is still there' }
+            if (Get-Process JonsboMonitor -ErrorAction SilentlyContinue) { throw 'The program still runs' }
+          }
           # Must not start in place of the exe because of the space in the path.
           Copy-Item "$env:SystemRoot\System32\where.exe" C:\Program.exe
+          $zip = "dist\JonsPanel-$env:VERSION-win-x64.zip"
           $dir = 'C:\Program Files\JonsPanel'
           $log = "$dir\logs\jonsbo-monitor.log"
-          Expand-Archive "dist\JonsPanel-$env:VERSION-win-x64.zip" $dir
-          powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\install.ps1"
-          if ($LASTEXITCODE -ne 0) { throw 'install.ps1 failed' }
+          # Restricted is the default policy on a PC.
+          powershell -NoProfile -ExecutionPolicy Restricted -Command "Expand-Archive '$zip' '$dir'"
+          if ($LASTEXITCODE -ne 0) { throw 'Expand-Archive failed' }
+          Invoke-Script "$dir\install.ps1"
           $action = (Get-ScheduledTask -TaskName JonsboMonitorAlt).Actions[0]
           if ($action.Execute -ne "$dir\JonsboMonitor.exe") { throw "The task runs $($action.Execute)" }
           $first = Get-Process JonsboMonitor -IncludeUserName
@@ -115,46 +131,64 @@ jobs:
           $new = "C:\Program Files\case [1] $([char]0x87A2)$([char]0x5E55)"
           New-Item -ItemType Directory $new | Out-Null
           Copy-Item "$dir\JonsboMonitor.exe", "$dir\install.ps1", "$dir\uninstall.ps1" $new
-          powershell -NoProfile -ExecutionPolicy Bypass -File "$new\install.ps1"
-          if ($LASTEXITCODE -ne 0) { throw 'The second install.ps1 failed' }
+          Invoke-Script "$new\install.ps1"
           $second = @(Get-Process JonsboMonitor)
           if ($second.Count -ne 1 -or $second[0].Path -ne "$new\JonsboMonitor.exe") { throw 'The second install did not replace the process' }
           Start-ScheduledTask -TaskName JonsboMonitorAlt
           Start-Sleep -Seconds 3
           $third = @(Get-Process JonsboMonitor)
           if ($third.Count -ne 1 -or $third[0].Id -eq $second[0].Id) { throw 'A new logon would not restart the program' }
+          # The program writes "starting." only when it owns the mutex.
+          foreach ($i in 1..15) {
+            $starts = @(Select-String -SimpleMatch ' starting.' -LiteralPath "$new\logs\jonsbo-monitor.log").Count
+            if ($starts -ge 2) { break }
+            Start-Sleep -Seconds 1
+          }
+          if ($starts -ne 2) { throw "The program started $starts times, not 2" }
           # A copy that the user starts by hand must give up: only one may write to the panel.
           & "$dir\JonsboMonitor.exe" | Out-Null
           if ($LASTEXITCODE -ne 2) { throw "A second copy ended with code $LASTEXITCODE" }
           if (@(Get-Process JonsboMonitor).Id -ne $third[0].Id) { throw 'The second copy replaced the first' }
+          Invoke-Script "$new\uninstall.ps1"
+          Assert-Removed
 
-          powershell -NoProfile -ExecutionPolicy Bypass -File "$new\uninstall.ps1"
-          if ($LASTEXITCODE -ne 0) { throw 'uninstall.ps1 failed' }
-          if (Get-ScheduledTask -TaskName JonsboMonitorAlt -ErrorAction SilentlyContinue) { throw 'The task is still there' }
-          if (Get-Process JonsboMonitor -ErrorAction SilentlyContinue) { throw 'The program still runs' }
+          # An update goes over the old files. The first run left a log there that SYSTEM made.
+          Expand-Archive -Force $zip $dir
+          Invoke-Script "$dir\install.ps1"
+          if (-not (Get-Process JonsboMonitor -ErrorAction SilentlyContinue)) { throw 'The program does not run after the update' }
+          Invoke-Script "$dir\uninstall.ps1"
+          Assert-Removed
           Remove-Item C:\Program.exe
 
       # The task runs as SYSTEM: one case for each way in which a normal account could change the exe.
       - name: Refuse a folder that a normal account can change
         shell: powershell
         run: |
+          # $bad is the path that install.ps1 must name. S-1-5-32-545 is Users.
           $cases = [ordered]@{
-            folder = { icacls $dir /grant '*S-1-5-32-545:(OI)(CI)M' }
-            exe    = { icacls "$dir\JonsboMonitor.exe" /grant '*S-1-5-32-545:M' }
-            owner  = { icacls "$dir\JonsboMonitor.exe" /setowner '*S-1-5-19' }
-            gone   = { New-LocalUser gone -NoPassword; icacls "$dir\JonsboMonitor.exe" /grant 'gone:M'; Remove-LocalUser gone }
-            logs   = { mkdir "$dir\logs" | Out-Null; icacls "$dir\logs" /grant '*S-1-5-32-545:M' }
-            parent = { icacls (Split-Path $dir) /grant '*S-1-5-32-545:(D)' }
+            folder   = { $bad = $dir; icacls $bad /grant '*S-1-5-32-545:M' }
+            rights   = { $bad = $dir; icacls $bad /grant '*S-1-5-32-545:(WDAC)' }
+            exe      = { $bad = $exe; icacls $bad /grant '*S-1-5-32-545:M' }
+            owner    = { $bad = $exe; icacls $bad /setowner '*S-1-5-19' }
+            gone     = { $bad = $exe; New-LocalUser gone -NoPassword; icacls $bad /grant 'gone:M'; Remove-LocalUser gone }
+            logs     = { $bad = "$dir\logs"; mkdir $bad | Out-Null; icacls $bad /grant '*S-1-5-32-545:M' }
+            parent   = { $bad = $above; icacls $bad /grant '*S-1-5-32-545:(D)' }
+            children = { $bad = $above; icacls $bad /grant '*S-1-5-32-545:(DC)' }
+            link     = { $bad = $dir; Rename-Item $dir real; cmd /c mklink /J $dir "$above\real" }
           }
           foreach ($case in $cases.Keys) {
-            $dir = "C:\Program Files\case-$case\JonsPanel"
+            $above = "C:\Program Files\case-$case"
+            $dir = "$above\JonsPanel"
+            $exe = "$dir\JonsboMonitor.exe"
             New-Item -ItemType Directory $dir | Out-Null
             Copy-Item install.ps1 $dir
-            New-Item "$dir\JonsboMonitor.exe" | Out-Null
-            & $cases[$case]
-            if ($LASTEXITCODE -ne 0) { throw "icacls failed: $case" }
+            New-Item $exe | Out-Null
+            . $cases[$case]
+            if ($LASTEXITCODE -ne 0) { throw "Setup failed: $case" }
             $out = cmd /c "powershell -NoProfile -ExecutionPolicy Bypass -File ""$dir\install.ps1"" 2>&1" | Out-String
-            if ($LASTEXITCODE -eq 0 -or $out -notmatch 'Refusing to install') { throw "Not refused: $case. $out" }
+            # Windows PowerShell breaks long error lines: compare without white space.
+            $want = "Refusing to install: '$bad'" -replace '\s'
+            if ($LASTEXITCODE -eq 0 -or -not ($out -replace '\s').Contains($want)) { throw "Not refused: $case. $out" }
             "$case refused: $out"
           }
           if (Get-ScheduledTask -TaskName JonsboMonitorAlt -ErrorAction SilentlyContinue) { throw 'A refused install made a task' }

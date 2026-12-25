@@ -142,7 +142,7 @@ AppDomain.CurrentDomain.ProcessExit += (_, _) => cts.Cancel();
 FileLog.Write(HardwareSensors.PawnIoInstalled
     ? HardwareSensors.PawnIoStatus
     : $"{HardwareSensors.PawnIoStatus}. Shown as 0: CPU temperature, CPU power, CPU clock, CPU voltage, CPU fan, case fan. " +
-      "To install it, run 'winget install namazso.PawnIO' or get it from https://pawnio.eu, then restart JonsboMonitor.");
+      "To install it, run 'winget install namazso.PawnIO' or get it from https://pawnio.eu, then sign out and in again.");
 
 using var sensors = new HardwareSensors();
 using var device = new JonsboHidDevice();
@@ -211,9 +211,8 @@ while (!cts.IsCancellationRequested)
 }
 
 FileLog.Write("JonsboMonitor stopping.");
-if (singleInstanceMutex is not null)
-{
-    singleInstanceMutex.ReleaseMutex();
-    singleInstanceMutex.Dispose();
-}
+// Without a reference up to here the garbage collector could close the mutex
+// while the loop runs. No ReleaseMutex: after an await this can be another
+// thread than the owner, and the end of the process releases it anyway.
+GC.KeepAlive(singleInstanceMutex);
 return 0;
