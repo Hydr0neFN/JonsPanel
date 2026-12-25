@@ -123,6 +123,10 @@ jobs:
           Start-Sleep -Seconds 3
           $third = @(Get-Process JonsboMonitor)
           if ($third.Count -ne 1 -or $third[0].Id -eq $second[0].Id) { throw 'A new logon would not restart the program' }
+          # A copy that the user starts by hand must give up: only one may write to the panel.
+          & "$dir\JonsboMonitor.exe" | Out-Null
+          if ($LASTEXITCODE -ne 2) { throw "A second copy ended with code $LASTEXITCODE" }
+          if (@(Get-Process JonsboMonitor).Id -ne $third[0].Id) { throw 'The second copy replaced the first' }
 
           powershell -NoProfile -ExecutionPolicy Bypass -File "$new\uninstall.ps1"
           if ($LASTEXITCODE -ne 0) { throw 'uninstall.ps1 failed' }

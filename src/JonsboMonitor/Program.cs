@@ -116,8 +116,13 @@ if (benchSeconds > 0)
 Mutex? singleInstanceMutex = null;
 if (!allowMultiple)
 {
-    singleInstanceMutex = new Mutex(initiallyOwned: true, name: @"Global\JonsboMonitorAlt", createdNew: out bool createdNew);
-    if (!createdNew)
+    singleInstanceMutex = new Mutex(initiallyOwned: false, name: @"Global\JonsboMonitorAlt");
+    // At each logon Task Scheduler starts the new instance first and ends the
+    // old process about a second later, so wait for the old one.
+    bool owned;
+    try { owned = singleInstanceMutex.WaitOne(TimeSpan.FromSeconds(10)); }
+    catch (AbandonedMutexException) { owned = true; } // the old process was ended
+    if (!owned)
     {
         FileLog.Write("Another instance is already running (Global\\JonsboMonitorAlt mutex held). Exiting.");
         return 2;

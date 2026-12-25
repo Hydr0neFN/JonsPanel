@@ -22,9 +22,11 @@
   (no `Exe`), so a normal launch (scheduled task or double-click) shows no
   console window at all — the log file is the source of truth either way.
 - **Single-instance guard:** on startup the process takes a named mutex
-  (`Global\JonsboMonitorAlt`). If another real instance already holds it,
-  the new one logs that fact and exits (exit code 2) rather than fighting
-  over the same USB device. Pass `--allow-multiple` to skip the check
+  (`Global\JonsboMonitorAlt`). If another real instance still holds it
+  after 10 seconds, the new one logs that fact and exits (exit code 2)
+  rather than fighting over the same USB device. The wait is for the
+  restart at logon, where the old process ends a moment after the new one
+  starts. Pass `--allow-multiple` to skip the check
   (testing only). The `--dump-sensors` and `--bench-seconds` diagnostic
   flags below are exempt from the guard by design — they read sensors
   only, return before the HID device is ever opened, and never write to
